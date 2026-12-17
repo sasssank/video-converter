@@ -4,7 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   apk:
     runs-on: ubuntu-24.04
@@ -39,3 +39,7 @@ jobs:
         with:
           name: VideoConverter
           path: VideoConverter.apk
+      - name: Publish the APK as a direct download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "build-${{ github.run_number }}" VideoConverter.apk --title "Video Converter build ${{ github.run_number }}" --notes "Personal test build" --latest

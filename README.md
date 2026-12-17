@@ -6,4 +6,4 @@ Personal Android app (arm64, Android 10+) that converts video with FFmpeg.
 - Audio: copy, AAC, DD, DD+, DTS, TrueHD, FLAC, Opus; track and channel selection
 - Batch conversion; output goes to `Movies/VideoConverter`
 
-Get the APK: Actions tab, latest "Build APK" run, Artifacts, `VideoConverter`.
+Get the APK: [download the latest build](https://github.com/sasssank/video-converter/releases/latest/download/VideoConverter.apk).
