@@ -6,6 +6,7 @@ import android.content.pm.ServiceInfo
 import android.media.MediaScannerConnection
 import android.os.*
 import java.io.File
+import java.lang.Process
 import kotlin.concurrent.thread
 
 class ConvertService : Service() {
