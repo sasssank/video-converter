@@ -1,0 +1,23 @@
+plugins {
+    id "com.android.application"
+    id "org.jetbrains.kotlin.android"
+}
+android {
+    namespace "com.sasank.videoconverter"
+    compileSdk 35
+    defaultConfig {
+        applicationId "com.sasank.videoconverter"
+        minSdk 29
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+        ndk { abiFilters "arm64-v8a" }
+    }
+    // FFmpeg ships as executables named lib*.so, so they must be unpacked on install.
+    packagingOptions { jniLibs { useLegacyPackaging = true } }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+}

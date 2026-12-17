@@ -1,0 +1,53 @@
+package com.sasank.videoconverter
+
+import android.content.Context
+import org.json.JSONObject
+import java.io.File
+
+data class AudioTrack(val codec: String, val profile: String, val channels: Int, val language: String) {
+    fun label(n: Int): String {
+        val name = when {
+            codec == "dts" && profile.isNotEmpty() -> profile
+            codec == "ac3" -> "DD (AC-3)"
+            codec == "eac3" -> "DD+ (E-AC-3)"
+            codec == "truehd" -> "TrueHD"
+            else -> codec.uppercase()
+        }
+        return "Track $n: $name, ${channelName(channels)}" + if (language.isNotEmpty()) " [$language]" else ""
+    }
+}
+
+data class MediaInfo(
+    val videoCodec: String, val width: Int, val height: Int, val duration: Double,
+    val audio: List<AudioTrack>, val subtitles: List<String>
+)
+
+fun channelName(c: Int) = when (c) { 1 -> "mono"; 2 -> "stereo"; 6 -> "5.1"; 8 -> "7.1"; else -> "$c ch" }
+
+fun binary(ctx: Context, name: String) = File(ctx.applicationInfo.nativeLibraryDir, "lib$name.so").absolutePath
+
+fun probe(ctx: Context, path: String): MediaInfo {
+    val p = ProcessBuilder(binary(ctx, "ffprobe"), "-v", "quiet", "-print_format", "json",
+        "-show_streams", "-show_format", path).start()
+    val text = p.inputStream.bufferedReader().readText()
+    check(p.waitFor() == 0) { "Cannot read this file" }
+    val root = JSONObject(text)
+    val streams = root.getJSONArray("streams")
+    var vc = ""; var w = 0; var h = 0
+    val audio = mutableListOf<AudioTrack>()
+    val subs = mutableListOf<String>()
+    for (i in 0 until streams.length()) {
+        val s = streams.getJSONObject(i)
+        val codec = s.optString("codec_name")
+        when (s.optString("codec_type")) {
+            "video" -> if (vc.isEmpty() && s.optJSONObject("disposition")?.optInt("attached_pic") != 1) {
+                vc = codec; w = s.optInt("width"); h = s.optInt("height")
+            }
+            "audio" -> audio.add(AudioTrack(codec, s.optString("profile"), s.optInt("channels"),
+                s.optJSONObject("tags")?.optString("language") ?: ""))
+            "subtitle" -> subs.add(codec)
+        }
+    }
+    val duration = root.optJSONObject("format")?.optString("duration")?.toDoubleOrNull() ?: 0.0
+    return MediaInfo(vc, w, h, duration, audio, subs)
+}

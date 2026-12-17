@@ -1,0 +1,125 @@
+package com.sasank.videoconverter
+
+import java.io.Serializable
+
+enum class Container(val label: String, val ext: String) { MKV("MKV", "mkv"), MP4("MP4", "mp4"), WEBM("WebM", "webm") }
+
+enum class VideoFormat(val label: String, val encoder: String) {
+    COPY("Copy unchanged", "copy"),
+    H264("H.264 (hardware)", "h264_mediacodec"),
+    H265("H.265 (hardware)", "hevc_mediacodec"),
+    AV1("AV1 (software, slow)", "libsvtav1")
+}
+
+enum class AudioFormat(val label: String, val encoder: String, val maxChannels: Int, val lossless: Boolean = false) {
+    COPY("Copy unchanged", "copy", 8),
+    AAC("AAC", "aac", 8),
+    AC3("DD (AC-3)", "ac3", 6),
+    EAC3("DD+ (E-AC-3)", "eac3", 6),
+    DTS("DTS (experimental)", "dca", 6),
+    TRUEHD("TrueHD (experimental)", "truehd", 6, true),
+    FLAC("FLAC (lossless)", "flac", 8, true),
+    OPUS("Opus", "libopus", 8)
+}
+
+data class Settings(
+    val container: Container,
+    val video: VideoFormat,
+    val videoKbps: Int,
+    val height: Int,          // 0 = keep
+    val fps: Int,             // 0 = keep
+    val audio: AudioFormat,
+    val audioTrack: Int,      // -1 = all tracks
+    val channels: Int,        // 0 = keep
+    val audioKbps: Int
+) : Serializable
+
+/** Returns a message if these settings cannot produce a valid file, otherwise null. */
+fun validate(s: Settings, info: MediaInfo): String? {
+    if (s.container != Container.WEBM) return null
+    val v = if (s.video == VideoFormat.COPY) info.videoCodec else if (s.video == VideoFormat.AV1) "av1" else "h26x"
+    if (info.videoCodec.isNotEmpty() && v !in listOf("av1", "vp8", "vp9")) return "WebM needs AV1, VP8 or VP9 video. Choose AV1 or MKV."
+    val audioOk = s.audio == AudioFormat.OPUS ||
+        (s.audio == AudioFormat.COPY && selectedTracks(s, info).all { info.audio[it].codec in listOf("opus", "vorbis") })
+    if (info.audio.isNotEmpty() && !audioOk) return "WebM needs Opus or Vorbis audio. Choose Opus or MKV."
+    return null
+}
+
+fun selectedTracks(s: Settings, info: MediaInfo): List<Int> = when {
+    info.audio.isEmpty() -> emptyList()
+    s.audioTrack < 0 -> info.audio.indices.toList()
+    else -> listOf(if (s.audioTrack < info.audio.size) s.audioTrack else 0)
+}
+
+/** Output channel count: never upmixes, never exceeds what the encoder supports. */
+fun outputChannels(source: Int, wanted: Int, max: Int): Int {
+    val target = minOf(if (wanted == 0) source else minOf(wanted, source), max)
+    return when { target >= 8 -> 8; target >= 3 -> 6; target == 2 -> 2; else -> 1 }
+}
+
+fun layout(channels: Int, format: AudioFormat) = when (channels) {
+    8 -> "7.1"
+    6 -> if (format in listOf(AudioFormat.AC3, AudioFormat.EAC3, AudioFormat.DTS, AudioFormat.TRUEHD)) "5.1(side)" else "5.1"
+    2 -> "stereo"
+    else -> "mono"
+}
+
+fun buildArgs(s: Settings, info: MediaInfo, input: String, output: String): List<String> {
+    val a = mutableListOf("-hide_banner", "-nostdin", "-y", "-nostats", "-progress", "pipe:1", "-i", input)
+    val tracks = selectedTracks(s, info)
+
+    if (info.videoCodec.isNotEmpty()) a += listOf("-map", "0:V:0")
+    tracks.forEach { a += listOf("-map", "0:a:$it") }
+    if (s.container == Container.MKV) {
+        info.subtitles.indices.forEach { a += listOf("-map", "0:s:$it") }
+        info.subtitles.forEachIndexed { i, codec -> a += listOf("-c:s:$i", if (codec == "mov_text") "srt" else "copy") }
+    }
+
+    if (info.videoCodec.isNotEmpty()) {
+        a += listOf("-c:v", s.video.encoder)
+        if (s.video != VideoFormat.COPY) {
+            a += listOf("-b:v", "${s.videoKbps}k")
+            val filters = mutableListOf<String>()
+            if (s.height in 1 until info.height) filters += "scale=-2:${s.height}"
+            if (s.fps > 0) filters += "fps=${s.fps}"
+            filters += if (s.video == VideoFormat.AV1) "format=yuv420p" else "format=nv12"
+            a += listOf("-vf", filters.joinToString(","))
+            if (s.video == VideoFormat.AV1) a += listOf("-preset", "10")
+        }
+        val hevc = s.video == VideoFormat.H265 || (s.video == VideoFormat.COPY && info.videoCodec == "hevc")
+        if (hevc && s.container == Container.MP4) a += listOf("-tag:v", "hvc1")
+    }
+
+    tracks.forEachIndexed { i, src ->
+        a += listOf("-c:a:$i", s.audio.encoder)
+        if (s.audio == AudioFormat.COPY) return@forEachIndexed
+        val ch = outputChannels(info.audio[src].channels, s.channels, s.audio.maxChannels)
+        a += listOf("-filter:a:$i", "aformat=channel_layouts=${layout(ch, s.audio)}")
+        if (!s.audio.lossless) {
+            // Encoder limits: AC-3 tops out at 640k, Opus at 256k per channel, DTS 5.1 needs 768k or more.
+            val kbps = when (s.audio) {
+                AudioFormat.AC3 -> minOf(s.audioKbps, 640)
+                AudioFormat.OPUS -> minOf(s.audioKbps, 256 * ch)
+                AudioFormat.DTS -> maxOf(s.audioKbps, if (ch == 6) 768 else 384)
+                else -> s.audioKbps
+            }
+            a += listOf("-b:a:$i", "${kbps}k")
+        }
+        if (s.audio in listOf(AudioFormat.AC3, AudioFormat.EAC3, AudioFormat.DTS, AudioFormat.TRUEHD))
+            a += listOf("-ar:a:$i", "48000")
+    }
+
+    a += listOf("-strict", "-2")
+    if (s.container == Container.MP4) a += listOf("-movflags", "+faststart")
+    a += output
+    return a
+}
+
+/** Rough output size in MB; null when something is copied or lossless. */
+fun estimateMb(s: Settings, info: MediaInfo): Double? {
+    if (info.videoCodec.isNotEmpty() && s.video == VideoFormat.COPY) return null
+    val tracks = selectedTracks(s, info)
+    if (tracks.isNotEmpty() && (s.audio == AudioFormat.COPY || s.audio.lossless)) return null
+    val kbps = (if (info.videoCodec.isNotEmpty()) s.videoKbps else 0) + s.audioKbps * tracks.size
+    return kbps * info.duration / 8 / 1024
+}
