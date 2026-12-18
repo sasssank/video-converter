@@ -49,7 +49,7 @@ class PickerActivity : AppCompatActivity() {
 
     private val videoTypes = setOf("mp4", "mkv", "mov", "avi", "webm", "m4v", "ts", "m2ts", "mts", "wmv",
         "flv", "3gp", "mpg", "mpeg", "vob", "ogv", "mxf")
-    private val top: File = Environment.getExternalStorageDirectory()
+    private val storageTop: File = Environment.getExternalStorageDirectory()
     private val handler = Handler(Looper.getMainLooper())
     private val picked = linkedSetOf<String>()
     private lateinit var prefs: SharedPreferences
@@ -85,14 +85,14 @@ class PickerActivity : AppCompatActivity() {
             override fun handleOnBackPressed() {
                 when {
                     findViewById<View>(R.id.search_box).visibility == View.VISIBLE -> toggleSearch()
-                    dir != top && dir.parentFile != null -> open(dir.parentFile!!)
+                    dir != storageTop && dir.parentFile != null -> open(dir.parentFile!!)
                     else -> finish()
                 }
             }
         })
 
         val saved = prefs.getString("dir", null)?.let { File(it) }
-        val start = if (saved != null && saved.isDirectory && saved.canRead() && saved.path.startsWith(top.path)) saved else top
+        val start = if (saved != null && saved.isDirectory && saved.canRead() && saved.path.startsWith(storageTop.path)) saved else storageTop
         updateTypes()
         updateBar()
         open(start)
@@ -195,12 +195,12 @@ class PickerActivity : AppCompatActivity() {
         row.removeAllViews()
         val parts = ArrayList<File>()
         var f: File? = dir
-        while (f != null && f.path.length >= top.path.length) { parts.add(0, f); if (f == top) break; f = f.parentFile }
+        while (f != null && f.path.length >= storageTop.path.length) { parts.add(0, f); if (f == storageTop) break; f = f.parentFile }
         parts.forEachIndexed { i, p ->
             if (i > 0) row.addView(TextView(this).apply { text = "›"; textSize = 22f; setPadding(14, 0, 14, 0); alpha = 0.6f })
             val last = i == parts.lastIndex
             row.addView(MaterialButton(this, null, M.attr.materialButtonOutlinedStyle).apply {
-                text = if (p == top) "Internal storage" else p.name
+                text = if (p == storageTop) "Internal storage" else p.name
                 isAllCaps = false; textSize = 16f
                 minimumHeight = (48 * resources.displayMetrics.density).toInt()
                 if (last) {
