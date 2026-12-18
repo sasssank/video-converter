@@ -31,7 +31,8 @@ data class Settings(
     val audio: AudioFormat,
     val audioTrack: Int,      // -1 = all tracks
     val channels: Int,        // 0 = keep
-    val audioKbps: Int
+    val audioKbps: Int,
+    val speed: Int = 0        // 0 fast (hardware decode), 1 fastest, 2 safe (software decode)
 ) : Serializable
 
 /** Returns a message if these settings cannot produce a valid file, otherwise null. */
@@ -72,8 +73,15 @@ fun layout(channels: Int, format: AudioFormat) = when (channels) {
     else -> "mono"
 }
 
-fun buildArgs(s: Settings, info: MediaInfo, input: String, output: String): List<String> {
-    val a = mutableListOf("-hide_banner", "-nostdin", "-y", "-nostats", "-progress", "pipe:1", "-i", input)
+/** MediaCodec decoder FFmpeg can use for a source codec, or null when there is none. */
+fun hwDecoder(codec: String): String? = mapOf(
+    "h264" to "h264_mediacodec", "hevc" to "hevc_mediacodec", "vp9" to "vp9_mediacodec", "av1" to "av1_mediacodec",
+    "mpeg2video" to "mpeg2_mediacodec", "vp8" to "vp8_mediacodec", "mpeg4" to "mpeg4_mediacodec")[codec]
+
+fun buildArgs(s: Settings, info: MediaInfo, input: String, output: String, hwDecode: Boolean = false): List<String> {
+    val a = mutableListOf("-hide_banner", "-nostdin", "-y", "-nostats", "-progress", "pipe:1")
+    if (hwDecode) hwDecoder(info.videoCodec)?.let { a += listOf("-c:v", it) }
+    a += listOf("-i", input)
     val tracks = selectedTracks(s, info)
 
     if (info.videoCodec.isNotEmpty()) a += listOf("-map", "0:V:0")
@@ -88,7 +96,7 @@ fun buildArgs(s: Settings, info: MediaInfo, input: String, output: String): List
         if (s.video != VideoFormat.COPY) {
             a += listOf("-b:v", "${effectiveKbps(s, info)}k")
             val filters = mutableListOf<String>()
-            if (s.height in 1 until info.height) filters += "scale=-2:${s.height}"
+            if (s.height in 1 until info.height) filters += "scale=-2:${s.height}:flags=" + when (s.speed) { 1 -> "fast_bilinear"; 2 -> "bicubic"; else -> "bilinear" }
             if (s.fps > 0) filters += "fps=${s.fps}"
             filters += if (s.video == VideoFormat.AV1) "format=yuv420p" else "format=nv12"
             a += listOf("-vf", filters.joinToString(","))
@@ -117,7 +125,7 @@ fun buildArgs(s: Settings, info: MediaInfo, input: String, output: String): List
             a += listOf("-ar:a:$i", "48000")
     }
 
-    a += listOf("-strict", "-2")
+    a += listOf("-strict", "-2", "-max_muxing_queue_size", "1024")
     if (s.container == Container.MP4) a += listOf("-movflags", "+faststart")
     if (s.container == Container.M2TS) a += listOf("-f", "mpegts", "-mpegts_m2ts_mode", "1")
     a += output

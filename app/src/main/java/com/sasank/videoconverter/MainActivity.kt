@@ -77,6 +77,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var video: Dropdown
     private lateinit var height: Dropdown
     private lateinit var fps: Dropdown
+    private lateinit var speed: Dropdown
     private lateinit var track: Dropdown
     private lateinit var audio: Dropdown
     private lateinit var channels: Segmented
@@ -99,6 +100,7 @@ class MainActivity : AppCompatActivity() {
         video = Dropdown(findViewById(R.id.dd_video)) { refresh() }
         height = Dropdown(findViewById(R.id.dd_height)) { refresh() }
         fps = Dropdown(findViewById(R.id.dd_fps)) { refresh() }
+        speed = Dropdown(findViewById(R.id.dd_speed)) { refresh() }
         track = Dropdown(findViewById(R.id.dd_track)) { refresh() }
         audio = Dropdown(findViewById(R.id.dd_audio)) { refresh() }
         channels = Segmented(findViewById(R.id.tg_channels), listOf("Original", "7.1", "5.1", "Stereo"), 0) { refresh() }
@@ -109,6 +111,7 @@ class MainActivity : AppCompatActivity() {
         videoRate.items(videoRates.map { if (it == 0) "Keep original" else "${it / 1000} Mbps" }, 4)
         height.items(heights.map { if (it == 0) "Keep original" else "${it}p" })
         fps.items(rates.map { if (it == 0) "Keep original" else "$it fps" })
+        speed.items(listOf("Fast (hardware decoding)", "Fastest (hardware, quick resize)", "Safe (software decoding)"))
         track.items(listOf("All tracks"))
         audio.items(AudioFormat.values().map { it.label })
         audioKbps.items(audioRates.map { "$it kbps" }, 3)
@@ -149,7 +152,8 @@ class MainActivity : AppCompatActivity() {
         AudioFormat.values()[audio.index],
         track.index - 1,
         channelChoices[channels.index],
-        audioRates[audioKbps.index]
+        audioRates[audioKbps.index],
+        speed.index
     )
 
     private fun refresh() {
@@ -158,6 +162,7 @@ class MainActivity : AppCompatActivity() {
         videoRate.enabled = encodeVideo
         height.enabled = encodeVideo
         fps.enabled = encodeVideo
+        speed.enabled = encodeVideo
         channels.enabled = s.audio != AudioFormat.COPY
         audioKbps.enabled = s.audio != AudioFormat.COPY && !s.audio.lossless
         val i = info
@@ -217,7 +222,7 @@ class MainActivity : AppCompatActivity() {
                 visibility = if (running) View.VISIBLE else View.GONE
                 setProgressCompat(ConvertService.percent, true)
             }
-            val text = if (running) ConvertService.status
+            val text = if (running) ConvertService.status + (if (ConvertService.detail.isEmpty()) "" else "\n" + ConvertService.detail)
             else if (ConvertService.status.isNotEmpty()) "${ConvertService.status}\n\nSaved in Movies/VideoConverter" else ""
             findViewById<TextView>(R.id.percent).text = if (running) "${ConvertService.percent}%" else if (text.isNotEmpty()) "Done" else ""
             findViewById<LoadingIndicator>(R.id.loader).visibility = if (running) View.VISIBLE else View.GONE

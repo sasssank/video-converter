@@ -89,6 +89,10 @@
                 <com.google.android.material.textfield.MaterialAutoCompleteTextView android:layout_width="match_parent"
                     android:layout_height="wrap_content" android:inputType="none" />
             </com.google.android.material.textfield.TextInputLayout>
+            <com.google.android.material.textfield.TextInputLayout android:id="@+id/dd_speed" style="@style/Dd" android:hint="Speed">
+                <com.google.android.material.textfield.MaterialAutoCompleteTextView android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:inputType="none" />
+            </com.google.android.material.textfield.TextInputLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 

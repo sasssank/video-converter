@@ -14,6 +14,7 @@ class ConvertService : Service() {
         @Volatile var running = false
         @Volatile var status = ""
         @Volatile var percent = 0
+        @Volatile var detail = ""
     }
 
     @Volatile private var process: Process? = null
@@ -71,25 +72,17 @@ class ConvertService : Service() {
             while (target.exists()) target = File(dir, "${src.nameWithoutExtension} (${n++}).${s.container.ext}")
             out = target
 
-            percent = 0
-            status = "Converting $count: ${src.name}"
             val log = File(cacheDir, "ffmpeg.log")
-            val p = ProcessBuilder(listOf(binary(this, "ffmpeg")) + buildArgs(s, info, path, target.absolutePath))
-                .redirectError(log).start()
-            process = p
-            if (cancelled) p.destroy()
-            var last = 0L
-            p.inputStream.bufferedReader().forEachLine { line ->
-                if (line.startsWith("out_time_us=") && info.duration > 0) {
-                    val us = line.substringAfter('=').toLongOrNull() ?: return@forEachLine
-                    percent = (us / 10_000 / info.duration).toInt().coerceIn(0, 100)
-                    if (SystemClock.elapsedRealtime() - last > 1000) {
-                        last = SystemClock.elapsedRealtime()
-                        getSystemService(NotificationManager::class.java).notify(1, notification())
-                    }
-                }
+            val canHw = s.speed != 2 && s.video != VideoFormat.COPY && hwDecoder(info.videoCodec) != null
+            var code = -1
+            for (attempt in 0..(if (canHw) 1 else 0)) {
+                val hw = canHw && attempt == 0
+                percent = 0; detail = ""
+                status = "Converting $count: ${src.name}" + if (canHw && !hw) "\nHardware decoding failed, using software decoding" else ""
+                code = run(buildArgs(s, info, path, target.absolutePath, hw), info, log)
+                if (code == 0 || cancelled) break
+                target.delete()
             }
-            val code = p.waitFor()
             if (code == 0 && !cancelled) {
                 MediaScannerConnection.scanFile(this, arrayOf(target.absolutePath), null, null)
                 "${target.name}: done"
@@ -104,12 +97,42 @@ class ConvertService : Service() {
         }
     }
 
+    /** Runs FFmpeg, updating progress, speed and time left. Returns its exit code. */
+    private fun run(args: List<String>, info: MediaInfo, log: File): Int {
+        val p = ProcessBuilder(listOf(binary(this, "ffmpeg")) + args).redirectError(log).start()
+        process = p
+        if (cancelled) p.destroy()
+        var last = 0L
+        var seconds = 0.0
+        p.inputStream.bufferedReader().forEachLine { line ->
+            when {
+                line.startsWith("out_time_us=") && info.duration > 0 -> {
+                    val us = line.substringAfter('=').toLongOrNull() ?: return@forEachLine
+                    seconds = us / 1_000_000.0
+                    percent = (seconds * 100 / info.duration).toInt().coerceIn(0, 100)
+                }
+                line.startsWith("speed=") -> {
+                    val x = line.substringAfter('=').trim().removeSuffix("x").trim().toDoubleOrNull()
+                    if (x != null && x > 0 && info.duration > 0) {
+                        val left = ((info.duration - seconds) / x).toInt().coerceAtLeast(0)
+                        detail = "Speed %.1fx, about %s left".format(x, if (left >= 60) "${left / 60} min" else "$left sec")
+                    }
+                    if (SystemClock.elapsedRealtime() - last > 1000) {
+                        last = SystemClock.elapsedRealtime()
+                        getSystemService(NotificationManager::class.java).notify(1, notification())
+                    }
+                }
+            }
+        }
+        return p.waitFor()
+    }
+
     private fun notification(): Notification {
         val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         return Notification.Builder(this, "convert")
             .setSmallIcon(android.R.drawable.stat_sys_download)
             .setContentTitle("Video Converter")
-            .setContentText(status)
+            .setContentText(if (detail.isEmpty()) status else "$status\n$detail")
             .setProgress(100, percent, false)
             .setContentIntent(open)
             .setOngoing(true)
