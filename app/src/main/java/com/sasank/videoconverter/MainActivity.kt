@@ -17,6 +17,7 @@ import com.google.android.material.loadingindicator.LoadingIndicator
 import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.color.DynamicColors
@@ -87,9 +88,6 @@ class MainActivity : AppCompatActivity() {
     private val rates = listOf(0, 24, 25, 30, 50, 60)
     private val channelChoices = listOf(0, 8, 6, 2)
     private val audioRates = listOf(128, 192, 256, 384, 448, 640, 768, 1024, 1509)
-
-    private val videoTypes = setOf("mp4", "mkv", "mov", "avi", "webm", "m4v", "ts", "m2ts", "mts", "wmv",
-        "flv", "3gp", "mpg", "mpeg", "vob", "ogv", "mxf")
 
     override fun onCreate(state: Bundle?) {
         DynamicColors.applyToActivityIfAvailable(this)
@@ -168,45 +166,21 @@ class MainActivity : AppCompatActivity() {
             ?: "Size estimate not available for copied or lossless streams"
     }
 
+    private val pick = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { r ->
+        val chosen = r.data?.getStringArrayListExtra("files")
+        if (r.resultCode == RESULT_OK && !chosen.isNullOrEmpty()) select(chosen)
+    }
+
     private fun hasStorage() =
         if (Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
         else checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
 
     private fun chooseVideos() {
-        if (hasStorage()) return browse(Environment.getExternalStorageDirectory(), false)
+        if (hasStorage()) return pick.launch(Intent(this, PickerActivity::class.java))
         if (Build.VERSION.SDK_INT >= 30) {
             Toast.makeText(this, "Allow file access, then come back", Toast.LENGTH_LONG).show()
             startActivity(Intent(SystemSettings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:$packageName")))
         } else requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 1)
-    }
-
-    /** Folder browser. Tap a folder to open it; tick videos for batch conversion. "All files" shows every file type. */
-    private fun browse(dir: File, showAll: Boolean) {
-        val all = dir.listFiles()?.filter { !it.name.startsWith(".") } ?: emptyList()
-        val folders = all.filter { it.isDirectory }.sortedBy { it.name.lowercase() }
-        val videos = all.filter { it.isFile && (showAll || it.extension.lowercase() in videoTypes) }
-            .sortedBy { it.name.lowercase() }
-        val top = Environment.getExternalStorageDirectory()
-        val entries = (if (dir != top) listOf(dir.parentFile!!) else emptyList()) + folders + videos
-        val picked = linkedSetOf<String>()
-
-        val list = ListView(this).apply { choiceMode = ListView.CHOICE_MODE_MULTIPLE }
-        list.adapter = ArrayAdapter(this, android.R.layout.simple_list_item_multiple_choice, entries.map {
-            when { it == dir.parentFile -> "⬆ Up"; it.isDirectory -> "📁 ${it.name}"; else -> it.name }
-        })
-        val dialog = MaterialAlertDialogBuilder(this).setTitle(if (dir != top) dir.name else "Phone storage")
-            .setView(list)
-            .setNegativeButton("Cancel", null)
-            .setNeutralButton(if (showAll) "Videos only" else "All files", null)
-            .setPositiveButton("Add") { _, _ -> if (picked.isNotEmpty()) select(picked.toList()) }
-            .create()
-        list.setOnItemClickListener { _, _, pos, _ ->
-            val f = entries[pos]
-            if (f.isDirectory) { dialog.dismiss(); browse(f, showAll) }
-            else if (list.isItemChecked(pos)) picked.add(f.absolutePath) else picked.remove(f.absolutePath)
-        }
-        dialog.show()
-        dialog.getButton(android.app.AlertDialog.BUTTON_NEUTRAL).setOnClickListener { dialog.dismiss(); browse(dir, !showAll) }
     }
 
     private fun select(paths: List<String>) {
