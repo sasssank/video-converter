@@ -13,7 +13,7 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.button.MaterialButtonToggleGroup
-import com.google.android.material.progressindicator.LoadingIndicator
+import com.google.android.material.loadingindicator.LoadingIndicator
 import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast

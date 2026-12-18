@@ -139,7 +139,7 @@
                             <TextView android:id="@+id/percent" android:layout_width="0dp" android:layout_height="wrap_content"
                                 android:layout_weight="1" android:textStyle="bold" android:textColor="?attr/colorOnPrimaryContainer"
                                 android:textAppearance="?attr/textAppearanceDisplayLarge" />
-                            <com.google.android.material.progressindicator.LoadingIndicator android:id="@+id/loader"
+                            <com.google.android.material.loadingindicator.LoadingIndicator android:id="@+id/loader"
                                 android:layout_width="64dp" android:layout_height="64dp" />
                         </LinearLayout>
                         <TextView android:id="@+id/result" android:layout_width="match_parent" android:layout_height="wrap_content"
