@@ -77,13 +77,9 @@
                 <com.google.android.material.textfield.MaterialAutoCompleteTextView android:layout_width="match_parent"
                     android:layout_height="wrap_content" android:inputType="none" />
             </com.google.android.material.textfield.TextInputLayout>
-            <com.google.android.material.textfield.TextInputLayout android:id="@+id/kbps_layout"
-                style="@style/Widget.Material3.TextInputLayout.OutlinedBox" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:layout_marginTop="12dp"
-                android:hint="Video bitrate" app:suffixText="kbps">
-                <com.google.android.material.textfield.TextInputEditText android:id="@+id/video_kbps"
-                    android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:inputType="number" android:text="12000" />
+            <com.google.android.material.textfield.TextInputLayout android:id="@+id/dd_kbps" style="@style/Dd" android:hint="Video bitrate">
+                <com.google.android.material.textfield.MaterialAutoCompleteTextView android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:inputType="none" />
             </com.google.android.material.textfield.TextInputLayout>
             <com.google.android.material.textfield.TextInputLayout android:id="@+id/dd_height" style="@style/Dd" android:hint="Resolution">
                 <com.google.android.material.textfield.MaterialAutoCompleteTextView android:layout_width="match_parent"

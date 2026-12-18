@@ -80,8 +80,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var audio: Dropdown
     private lateinit var channels: Segmented
     private lateinit var audioKbps: Dropdown
-    private lateinit var kbpsLayout: TextInputLayout
+    private lateinit var videoRate: Dropdown
 
+    private val videoRates = listOf(0, 4000, 6000, 8000, 12000, 16000, 20000)
     private val heights = listOf(0, 2160, 1440, 1080, 720, 480)
     private val rates = listOf(0, 24, 25, 30, 50, 60)
     private val channelChoices = listOf(0, 8, 6, 2)
@@ -104,20 +105,16 @@ class MainActivity : AppCompatActivity() {
         audio = Dropdown(findViewById(R.id.dd_audio)) { refresh() }
         channels = Segmented(findViewById(R.id.tg_channels), listOf("Original", "7.1", "5.1", "Stereo"), 0) { refresh() }
         audioKbps = Dropdown(findViewById(R.id.dd_audio_kbps)) { refresh() }
-        kbpsLayout = findViewById(R.id.kbps_layout)
+        videoRate = Dropdown(findViewById(R.id.dd_kbps)) { refresh() }
 
         video.items(VideoFormat.values().map { it.label }, 1)
+        videoRate.items(videoRates.map { if (it == 0) "Keep original" else "${it / 1000} Mbps" }, 4)
         height.items(heights.map { if (it == 0) "Keep original" else "${it}p" })
         fps.items(rates.map { if (it == 0) "Keep original" else "$it fps" })
         track.items(listOf("All tracks"))
         audio.items(AudioFormat.values().map { it.label })
         audioKbps.items(audioRates.map { "$it kbps" }, 3)
 
-        findViewById<android.widget.EditText>(R.id.video_kbps).addTextChangedListener(object : android.text.TextWatcher {
-            override fun afterTextChanged(s: android.text.Editable?) = refresh()
-            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}
-        })
         findViewById<View>(R.id.choose).setOnClickListener { chooseVideos() }
         findViewById<View>(R.id.start).setOnClickListener { startOrCancel() }
 
@@ -148,7 +145,7 @@ class MainActivity : AppCompatActivity() {
     private fun settings() = Settings(
         Container.values()[container.index],
         VideoFormat.values()[video.index],
-        (findViewById<android.widget.EditText>(R.id.video_kbps).text.toString().toIntOrNull() ?: 12000).coerceIn(100, 200_000),
+        videoRates[videoRate.index],
         heights[height.index],
         rates[fps.index],
         AudioFormat.values()[audio.index],
@@ -160,7 +157,7 @@ class MainActivity : AppCompatActivity() {
     private fun refresh() {
         val s = settings()
         val encodeVideo = s.video != VideoFormat.COPY
-        kbpsLayout.isEnabled = encodeVideo
+        videoRate.enabled = encodeVideo
         height.enabled = encodeVideo
         fps.enabled = encodeVideo
         channels.enabled = s.audio != AudioFormat.COPY

@@ -19,7 +19,7 @@ data class AudioTrack(val codec: String, val profile: String, val channels: Int,
 
 data class MediaInfo(
     val videoCodec: String, val width: Int, val height: Int, val duration: Double,
-    val audio: List<AudioTrack>, val subtitles: List<String>
+    val audio: List<AudioTrack>, val subtitles: List<String>, val videoKbps: Int = 0
 )
 
 fun channelName(c: Int) = when (c) { 1 -> "mono"; 2 -> "stereo"; 6 -> "5.1"; 8 -> "7.1"; else -> "$c ch" }
@@ -33,7 +33,7 @@ fun probe(ctx: Context, path: String): MediaInfo {
     check(p.waitFor() == 0) { "Cannot read this file" }
     val root = JSONObject(text)
     val streams = root.getJSONArray("streams")
-    var vc = ""; var w = 0; var h = 0
+    var vc = ""; var w = 0; var h = 0; var vbr = 0
     val audio = mutableListOf<AudioTrack>()
     val subs = mutableListOf<String>()
     for (i in 0 until streams.length()) {
@@ -42,6 +42,7 @@ fun probe(ctx: Context, path: String): MediaInfo {
         when (s.optString("codec_type")) {
             "video" -> if (vc.isEmpty() && s.optJSONObject("disposition")?.optInt("attached_pic") != 1) {
                 vc = codec; w = s.optInt("width"); h = s.optInt("height")
+                vbr = ((s.optString("bit_rate").toLongOrNull() ?: 0L) / 1000).toInt()
             }
             "audio" -> audio.add(AudioTrack(codec, s.optString("profile"), s.optInt("channels"),
                 s.optJSONObject("tags")?.optString("language") ?: ""))
@@ -49,5 +50,6 @@ fun probe(ctx: Context, path: String): MediaInfo {
         }
     }
     val duration = root.optJSONObject("format")?.optString("duration")?.toDoubleOrNull() ?: 0.0
-    return MediaInfo(vc, w, h, duration, audio, subs)
+    if (vbr == 0) vbr = ((root.optJSONObject("format")?.optString("bit_rate")?.toLongOrNull() ?: 0L) / 1000).toInt()
+    return MediaInfo(vc, w, h, duration, audio, subs, vbr)
 }

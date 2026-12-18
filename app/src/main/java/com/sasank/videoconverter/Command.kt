@@ -50,6 +50,9 @@ fun validate(s: Settings, info: MediaInfo): String? {
     return null
 }
 
+/** Video bitrate to use: the chosen one, or the source's own when set to "keep original" (0). */
+fun effectiveKbps(s: Settings, info: MediaInfo) = if (s.videoKbps > 0) s.videoKbps else if (info.videoKbps > 0) info.videoKbps else 12000
+
 fun selectedTracks(s: Settings, info: MediaInfo): List<Int> = when {
     info.audio.isEmpty() -> emptyList()
     s.audioTrack < 0 -> info.audio.indices.toList()
@@ -83,7 +86,7 @@ fun buildArgs(s: Settings, info: MediaInfo, input: String, output: String): List
     if (info.videoCodec.isNotEmpty()) {
         a += listOf("-c:v", s.video.encoder)
         if (s.video != VideoFormat.COPY) {
-            a += listOf("-b:v", "${s.videoKbps}k")
+            a += listOf("-b:v", "${effectiveKbps(s, info)}k")
             val filters = mutableListOf<String>()
             if (s.height in 1 until info.height) filters += "scale=-2:${s.height}"
             if (s.fps > 0) filters += "fps=${s.fps}"
@@ -126,6 +129,6 @@ fun estimateMb(s: Settings, info: MediaInfo): Double? {
     if (info.videoCodec.isNotEmpty() && s.video == VideoFormat.COPY) return null
     val tracks = selectedTracks(s, info)
     if (tracks.isNotEmpty() && (s.audio == AudioFormat.COPY || s.audio.lossless)) return null
-    val kbps = (if (info.videoCodec.isNotEmpty()) s.videoKbps else 0) + s.audioKbps * tracks.size
+    val kbps = (if (info.videoCodec.isNotEmpty()) effectiveKbps(s, info) else 0) + s.audioKbps * tracks.size
     return kbps * info.duration / 8 / 1024
 }
