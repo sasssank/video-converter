@@ -2,7 +2,7 @@ package com.sasank.videoconverter
 
 import java.io.Serializable
 
-enum class Container(val label: String, val ext: String) { MKV("MKV", "mkv"), MP4("MP4", "mp4"), WEBM("WebM", "webm") }
+enum class Container(val label: String, val ext: String) { MKV("MKV", "mkv"), MP4("MP4", "mp4"), M2TS("M2TS", "m2ts") }
 
 enum class VideoFormat(val label: String, val encoder: String) {
     COPY("Copy unchanged", "copy"),
@@ -36,12 +36,17 @@ data class Settings(
 
 /** Returns a message if these settings cannot produce a valid file, otherwise null. */
 fun validate(s: Settings, info: MediaInfo): String? {
-    if (s.container != Container.WEBM) return null
-    val v = if (s.video == VideoFormat.COPY) info.videoCodec else if (s.video == VideoFormat.AV1) "av1" else "h26x"
-    if (info.videoCodec.isNotEmpty() && v !in listOf("av1", "vp8", "vp9")) return "WebM needs AV1, VP8 or VP9 video. Choose AV1 or MKV."
-    val audioOk = s.audio == AudioFormat.OPUS ||
-        (s.audio == AudioFormat.COPY && selectedTracks(s, info).all { info.audio[it].codec in listOf("opus", "vorbis") })
-    if (info.audio.isNotEmpty() && !audioOk) return "WebM needs Opus or Vorbis audio. Choose Opus or MKV."
+    if (s.container != Container.M2TS) return null
+    val v = when (s.video) { VideoFormat.COPY -> info.videoCodec; VideoFormat.AV1 -> "av1"; else -> "h264" }
+    if (info.videoCodec.isNotEmpty() && v !in listOf("h264", "hevc", "mpeg2video", "vc1"))
+        return "M2TS needs H.264 or H.265 video. Choose H.264, H.265 or MKV."
+    val ok = listOf("ac3", "eac3", "dts", "truehd", "aac", "opus", "mp2", "mp3")
+    val audioOk = when (s.audio) {
+        AudioFormat.COPY -> selectedTracks(s, info).all { info.audio[it].codec in ok }
+        AudioFormat.FLAC -> false
+        else -> true
+    }
+    if (info.audio.isNotEmpty() && !audioOk) return "M2TS cannot hold FLAC or this audio. Choose DD, DD+, DTS, AAC or MKV."
     return null
 }
 
@@ -111,6 +116,7 @@ fun buildArgs(s: Settings, info: MediaInfo, input: String, output: String): List
 
     a += listOf("-strict", "-2")
     if (s.container == Container.MP4) a += listOf("-movflags", "+faststart")
+    if (s.container == Container.M2TS) a += listOf("-f", "mpegts", "-mpegts_m2ts_mode", "1")
     a += output
     return a
 }

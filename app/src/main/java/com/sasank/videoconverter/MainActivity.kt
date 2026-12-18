@@ -148,7 +148,7 @@ class MainActivity : AppCompatActivity() {
     private fun settings() = Settings(
         Container.values()[container.index],
         VideoFormat.values()[video.index],
-        (findViewById<android.widget.EditText>(R.id.video_kbps).text.toString().toIntOrNull() ?: 6000).coerceIn(100, 200_000),
+        (findViewById<android.widget.EditText>(R.id.video_kbps).text.toString().toIntOrNull() ?: 12000).coerceIn(100, 200_000),
         heights[height.index],
         rates[fps.index],
         AudioFormat.values()[audio.index],
