@@ -11,7 +11,7 @@
 
     <application
         android:label="Video Converter"
-        android:icon="@drawable/ic_app"
+        android:icon="@mipmap/ic_app" android:roundIcon="@mipmap/ic_app"
         android:requestLegacyExternalStorage="true"
         android:extractNativeLibs="true"
         android:theme="@style/Theme.App">

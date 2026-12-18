@@ -1,46 +1,78 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent" android:layout_height="match_parent"
-    android:orientation="vertical" android:fitsSystemWindows="true"
-    android:background="?attr/colorSurface">
+    android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent"
+    android:orientation="vertical" android:background="?attr/colorSurface">
 
     <ScrollView android:layout_width="match_parent" android:layout_height="0dp"
         android:layout_weight="1" android:clipToPadding="false">
-        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:orientation="vertical" android:paddingHorizontal="16dp" android:paddingBottom="16dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical">
 
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginTop="24dp" android:text="Video Converter"
-                android:textAppearance="?attr/textAppearanceHeadlineLarge" />
-            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:text="High quality, multi-channel audio"
-                android:textAppearance="?attr/textAppearanceBodyMedium" android:alpha="0.7" />
+            <LinearLayout android:id="@+id/header" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:background="@drawable/bg_header"
+                android:paddingHorizontal="24dp" android:paddingTop="32dp" android:paddingBottom="32dp">
+                <ImageView android:layout_width="72dp" android:layout_height="72dp" android:src="@mipmap/ic_app"
+                    android:importantForAccessibility="no" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="16dp"
+                    android:text="Video\nConverter" android:textColor="?attr/colorOnPrimaryContainer"
+                    android:textAppearance="?attr/textAppearanceDisplayMedium" android:textStyle="bold" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                    android:text="Sharp video. Real surround sound." android:textColor="?attr/colorOnPrimaryContainer"
+                    android:textAppearance="?attr/textAppearanceTitleMedium" />
+                <HorizontalScrollView android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp" android:scrollbars="none">
+                    <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:orientation="horizontal">
+                <com.google.android.material.chip.Chip style="@style/Widget.Material3.Chip.Assist" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:text="H.265 · AV1" android:clickable="false" android:focusable="false" />
+                <com.google.android.material.chip.Chip style="@style/Widget.Material3.Chip.Assist" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:text="DTS · DD+ · TrueHD" android:clickable="false" android:focusable="false" />
+                <com.google.android.material.chip.Chip style="@style/Widget.Material3.Chip.Assist" android:layout_width="wrap_content"
+                    android:layout_height="wrap_content" android:text="5.1 · 7.1" android:clickable="false" android:focusable="false" />
+                    </LinearLayout>
+                </HorizontalScrollView>
+            </LinearLayout>
+
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:orientation="vertical" android:paddingHorizontal="16dp" android:paddingBottom="24dp">
 
         <com.google.android.material.card.MaterialCardView style="@style/Section">
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:orientation="vertical" android:padding="20dp">
-                <TextView style="@style/SectionTitle" android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" android:text="SOURCE" />
+                android:orientation="vertical" android:padding="22dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="center_vertical" android:orientation="horizontal">
+                    <FrameLayout android:layout_width="44dp" android:layout_height="44dp" android:background="@drawable/bg_badge_primary">
+                        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_gravity="center"
+                            android:src="@drawable/ic_video" app:tint="?attr/colorOnPrimaryContainer" android:importantForAccessibility="no" />
+                    </FrameLayout>
+                    <TextView style="@style/SectionTitle" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:layout_marginStart="14dp" android:text="Source" />
+                </LinearLayout>
                 <com.google.android.material.button.MaterialButton android:id="@+id/choose"
-                    style="@style/Widget.Material3.Button.TonalButton" android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:layout_marginTop="12dp"
-                    android:text="Choose videos" app:icon="@android:drawable/ic_menu_add" />
+                    android:layout_width="match_parent" android:layout_height="64dp" android:layout_marginTop="16dp"
+                    android:text="Choose videos" android:textSize="16sp" app:icon="@drawable/ic_folder" />
                 <TextView android:id="@+id/files" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp" android:text="No files selected"
-                    android:textAppearance="?attr/textAppearanceBodyMedium" />
+                    android:layout_marginTop="14dp" android:text="No files selected"
+                    android:textAppearance="?attr/textAppearanceBodyLarge" />
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
 
         <com.google.android.material.card.MaterialCardView style="@style/Section">
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:orientation="vertical" android:padding="20dp">
-                <TextView style="@style/SectionTitle" android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" android:text="VIDEO" />
-            <com.google.android.material.textfield.TextInputLayout android:id="@+id/dd_container" style="@style/Dd" android:hint="File type">
-                <com.google.android.material.textfield.MaterialAutoCompleteTextView android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:inputType="none" />
-            </com.google.android.material.textfield.TextInputLayout>
+                android:orientation="vertical" android:padding="22dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="center_vertical" android:orientation="horizontal">
+                    <FrameLayout android:layout_width="44dp" android:layout_height="44dp" android:background="@drawable/bg_badge_secondary">
+                        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_gravity="center"
+                            android:src="@drawable/ic_convert" app:tint="?attr/colorOnSecondaryContainer" android:importantForAccessibility="no" />
+                    </FrameLayout>
+                    <TextView style="@style/SectionTitle" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:layout_marginStart="14dp" android:text="Video" />
+                </LinearLayout>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="16dp"
+                android:text="File type" android:textAppearance="?attr/textAppearanceLabelLarge" />
+            <com.google.android.material.button.MaterialButtonToggleGroup android:id="@+id/tg_container"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                app:singleSelection="true" app:selectionRequired="true" />
             <com.google.android.material.textfield.TextInputLayout android:id="@+id/dd_video" style="@style/Dd" android:hint="Video format">
                 <com.google.android.material.textfield.MaterialAutoCompleteTextView android:layout_width="match_parent"
                     android:layout_height="wrap_content" android:inputType="none" />
@@ -66,9 +98,16 @@
 
         <com.google.android.material.card.MaterialCardView style="@style/Section">
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:orientation="vertical" android:padding="20dp">
-                <TextView style="@style/SectionTitle" android:layout_width="wrap_content"
-                    android:layout_height="wrap_content" android:text="AUDIO" />
+                android:orientation="vertical" android:padding="22dp">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:gravity="center_vertical" android:orientation="horizontal">
+                    <FrameLayout android:layout_width="44dp" android:layout_height="44dp" android:background="@drawable/bg_badge_tertiary">
+                        <ImageView android:layout_width="24dp" android:layout_height="24dp" android:layout_gravity="center"
+                            android:src="@drawable/ic_music" app:tint="?attr/colorOnTertiaryContainer" android:importantForAccessibility="no" />
+                    </FrameLayout>
+                    <TextView style="@style/SectionTitle" android:layout_width="wrap_content"
+                        android:layout_height="wrap_content" android:layout_marginStart="14dp" android:text="Audio" />
+                </LinearLayout>
             <com.google.android.material.textfield.TextInputLayout android:id="@+id/dd_track" style="@style/Dd" android:hint="Audio track">
                 <com.google.android.material.textfield.MaterialAutoCompleteTextView android:layout_width="match_parent"
                     android:layout_height="wrap_content" android:inputType="none" />
@@ -77,41 +116,50 @@
                 <com.google.android.material.textfield.MaterialAutoCompleteTextView android:layout_width="match_parent"
                     android:layout_height="wrap_content" android:inputType="none" />
             </com.google.android.material.textfield.TextInputLayout>
-            <com.google.android.material.textfield.TextInputLayout android:id="@+id/dd_channels" style="@style/Dd" android:hint="Audio channels">
-                <com.google.android.material.textfield.MaterialAutoCompleteTextView android:layout_width="match_parent"
-                    android:layout_height="wrap_content" android:inputType="none" />
-            </com.google.android.material.textfield.TextInputLayout>
+            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="16dp"
+                android:text="Channels" android:textAppearance="?attr/textAppearanceLabelLarge" />
+            <com.google.android.material.button.MaterialButtonToggleGroup android:id="@+id/tg_channels"
+                android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                app:singleSelection="true" app:selectionRequired="true" />
             <com.google.android.material.textfield.TextInputLayout android:id="@+id/dd_audio_kbps" style="@style/Dd" android:hint="Audio bitrate (per track)">
                 <com.google.android.material.textfield.MaterialAutoCompleteTextView android:layout_width="match_parent"
                     android:layout_height="wrap_content" android:inputType="none" />
             </com.google.android.material.textfield.TextInputLayout>
             </LinearLayout>
         </com.google.android.material.card.MaterialCardView>
-            <TextView android:id="@+id/estimate" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:layout_marginTop="16dp"
-                android:paddingHorizontal="8dp" android:textAppearance="?attr/textAppearanceBodyMedium" />
-            <com.google.android.material.card.MaterialCardView android:id="@+id/result_card" style="@style/Section"
-                android:visibility="gone">
-                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:orientation="vertical" android:padding="20dp">
-                    <TextView style="@style/SectionTitle" android:layout_width="wrap_content"
-                        android:layout_height="wrap_content" android:text="PROGRESS" />
-                <TextView android:id="@+id/result" android:layout_width="match_parent" android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp" android:textIsSelectable="true"
-                    android:textAppearance="?attr/textAppearanceBodyMedium" />
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
+                <TextView android:id="@+id/estimate" android:layout_width="match_parent"
+                    android:layout_height="wrap_content" android:layout_marginTop="16dp"
+                    android:paddingHorizontal="8dp" android:textAppearance="?attr/textAppearanceBodyLarge" />
+                <com.google.android.material.card.MaterialCardView android:id="@+id/result_card" style="@style/Section"
+                    android:visibility="gone" app:cardBackgroundColor="?attr/colorPrimaryContainer">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:orientation="vertical" android:padding="22dp">
+                        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:gravity="center_vertical" android:orientation="horizontal">
+                            <TextView android:id="@+id/percent" android:layout_width="0dp" android:layout_height="wrap_content"
+                                android:layout_weight="1" android:textStyle="bold" android:textColor="?attr/colorOnPrimaryContainer"
+                                android:textAppearance="?attr/textAppearanceDisplayLarge" />
+                            <com.google.android.material.progressindicator.LoadingIndicator android:id="@+id/loader"
+                                android:layout_width="64dp" android:layout_height="64dp" />
+                        </LinearLayout>
+                        <TextView android:id="@+id/result" android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp" android:textIsSelectable="true"
+                            android:textColor="?attr/colorOnPrimaryContainer"
+                            android:textAppearance="?attr/textAppearanceBodyLarge" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+            </LinearLayout>
         </LinearLayout>
     </ScrollView>
 
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:orientation="vertical" android:paddingHorizontal="16dp" android:paddingVertical="12dp"
-        android:background="?attr/colorSurfaceContainer">
+    <LinearLayout android:id="@+id/bottom_bar" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:paddingHorizontal="16dp" android:paddingTop="12dp" android:paddingBottom="12dp"
+        android:background="?attr/colorSurfaceContainerHigh">
         <com.google.android.material.progressindicator.LinearProgressIndicator android:id="@+id/progress"
             android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:layout_marginBottom="12dp" android:visibility="gone" app:trackCornerRadius="4dp" />
+            android:layout_marginBottom="12dp" android:visibility="gone" app:trackThickness="8dp" app:trackCornerRadius="4dp" />
         <com.google.android.material.button.MaterialButton android:id="@+id/start"
-            android:layout_width="match_parent" android:layout_height="56dp" android:text="Convert"
-            android:textSize="16sp" />
+            android:layout_width="match_parent" android:layout_height="64dp" android:text="Convert"
+            android:textSize="18sp" android:textStyle="bold" app:icon="@drawable/ic_convert" />
     </LinearLayout>
 </LinearLayout>

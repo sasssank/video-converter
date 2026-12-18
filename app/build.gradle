@@ -4,7 +4,7 @@ plugins {
 }
 android {
     namespace "com.sasank.videoconverter"
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         applicationId "com.sasank.videoconverter"
         minSdk 29
@@ -24,5 +24,5 @@ android {
 
 dependencies {
     implementation "androidx.appcompat:appcompat:1.7.0"
-    implementation "com.google.android.material:material:1.12.0"
+    implementation "com.google.android.material:material:1.14.0"
 }

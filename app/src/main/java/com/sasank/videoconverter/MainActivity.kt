@@ -8,6 +8,12 @@ import android.os.*
 import android.provider.Settings as SystemSettings
 import android.view.View
 import android.widget.ArrayAdapter
+import android.widget.LinearLayout
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import com.google.android.material.button.MaterialButtonToggleGroup
+import com.google.android.material.progressindicator.LoadingIndicator
 import android.widget.ListView
 import android.widget.TextView
 import android.widget.Toast
@@ -41,18 +47,38 @@ class Dropdown(private val layout: TextInputLayout, private val onChange: () -> 
     }
 }
 
+/** A row of connected buttons where exactly one is selected. */
+class Segmented(private val group: MaterialButtonToggleGroup, labels: List<String>, selected: Int, private val onChange: () -> Unit) {
+    var index = selected
+        private set
+    private val ids = labels.map { View.generateViewId() }
+    var enabled: Boolean = true
+        set(v) { field = v; for (i in 0 until group.childCount) group.getChildAt(i).isEnabled = v }
+
+    init {
+        labels.forEachIndexed { i, label ->
+            group.addView(MaterialButton(group.context, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
+                id = ids[i]; text = label; isAllCaps = false
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+        }
+        group.check(ids[selected])
+        group.addOnButtonCheckedListener { _, id, checked -> if (checked) { index = ids.indexOf(id); onChange() } }
+    }
+}
+
 class MainActivity : AppCompatActivity() {
     private val files = ArrayList<String>()
     private var info: MediaInfo? = null
     private val handler = Handler(Looper.getMainLooper())
 
-    private lateinit var container: Dropdown
+    private lateinit var container: Segmented
     private lateinit var video: Dropdown
     private lateinit var height: Dropdown
     private lateinit var fps: Dropdown
     private lateinit var track: Dropdown
     private lateinit var audio: Dropdown
-    private lateinit var channels: Dropdown
+    private lateinit var channels: Segmented
     private lateinit var audioKbps: Dropdown
     private lateinit var kbpsLayout: TextInputLayout
 
@@ -68,24 +94,23 @@ class MainActivity : AppCompatActivity() {
         DynamicColors.applyToActivityIfAvailable(this)
         super.onCreate(state)
         setContentView(R.layout.activity_main)
+        edgeToEdge()
 
-        container = Dropdown(findViewById(R.id.dd_container)) { refresh() }
+        container = Segmented(findViewById(R.id.tg_container), Container.values().map { it.label }, 0) { refresh() }
         video = Dropdown(findViewById(R.id.dd_video)) { refresh() }
         height = Dropdown(findViewById(R.id.dd_height)) { refresh() }
         fps = Dropdown(findViewById(R.id.dd_fps)) { refresh() }
         track = Dropdown(findViewById(R.id.dd_track)) { refresh() }
         audio = Dropdown(findViewById(R.id.dd_audio)) { refresh() }
-        channels = Dropdown(findViewById(R.id.dd_channels)) { refresh() }
+        channels = Segmented(findViewById(R.id.tg_channels), listOf("Original", "7.1", "5.1", "Stereo"), 0) { refresh() }
         audioKbps = Dropdown(findViewById(R.id.dd_audio_kbps)) { refresh() }
         kbpsLayout = findViewById(R.id.kbps_layout)
 
-        container.items(Container.values().map { it.label })
         video.items(VideoFormat.values().map { it.label }, 1)
         height.items(heights.map { if (it == 0) "Keep original" else "${it}p" })
         fps.items(rates.map { if (it == 0) "Keep original" else "$it fps" })
         track.items(listOf("All tracks"))
         audio.items(AudioFormat.values().map { it.label })
-        channels.items(listOf("Keep original", "7.1", "5.1", "Stereo"))
         audioKbps.items(audioRates.map { "$it kbps" }, 3)
 
         findViewById<android.widget.EditText>(R.id.video_kbps).addTextChangedListener(object : android.text.TextWatcher {
@@ -98,6 +123,26 @@ class MainActivity : AppCompatActivity() {
 
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 2)
         refresh()
+    }
+
+    private fun edgeToEdge() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        @Suppress("DEPRECATION") run { window.statusBarColor = 0; window.navigationBarColor = 0 }
+        val night = resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK ==
+            android.content.res.Configuration.UI_MODE_NIGHT_YES
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = !night; isAppearanceLightNavigationBars = !night
+        }
+        val header = findViewById<View>(R.id.header)
+        val bar = findViewById<View>(R.id.bottom_bar)
+        val top = header.paddingTop
+        val bottom = bar.paddingBottom
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root)) { _, insets ->
+            val b = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            header.setPadding(header.paddingLeft, top + b.top, header.paddingRight, header.paddingBottom)
+            bar.setPadding(bar.paddingLeft, bar.paddingTop, bar.paddingRight, bottom + b.bottom)
+            insets
+        }
     }
 
     private fun settings() = Settings(
@@ -201,8 +246,10 @@ class MainActivity : AppCompatActivity() {
                 visibility = if (running) View.VISIBLE else View.GONE
                 setProgressCompat(ConvertService.percent, true)
             }
-            val text = if (running) "${ConvertService.status}\n${ConvertService.percent}%"
+            val text = if (running) ConvertService.status
             else if (ConvertService.status.isNotEmpty()) "${ConvertService.status}\n\nSaved in Movies/VideoConverter" else ""
+            findViewById<TextView>(R.id.percent).text = if (running) "${ConvertService.percent}%" else if (text.isNotEmpty()) "Done" else ""
+            findViewById<LoadingIndicator>(R.id.loader).visibility = if (running) View.VISIBLE else View.GONE
             findViewById<TextView>(R.id.result).text = text
             findViewById<View>(R.id.result_card).visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
             handler.postDelayed(this, 500)
