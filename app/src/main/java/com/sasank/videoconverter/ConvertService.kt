@@ -47,7 +47,7 @@ class ConvertService : Service() {
             val results = mutableListOf<String>()
             try {
                 files.forEachIndexed { i, path ->
-                    if (!cancelled) results += convert(path, settings, "${i + 1} of ${files.size}")
+                    if (!cancelled) results += convert(path, settings, "${i + 1}/${files.size}")
                 }
             } finally {
                 status = (if (cancelled) "Cancelled\n" else "Finished\n") + results.joinToString("\n")
@@ -126,7 +126,7 @@ class ConvertService : Service() {
                     val x = (sec - s0) / ((now - t0) / 1000.0)
                     if (x > 0.01) {
                         val left = ((info.duration - sec) / x).toInt().coerceAtLeast(0)
-                        detail = "ETA ${eta(left)} · %.1fx".format(x) +
+                        detail = "${eta(left)} left · %.1fx".format(x) +
                             if (power.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE) "\nPhone is hot and slowing down" else ""
                     }
                 }

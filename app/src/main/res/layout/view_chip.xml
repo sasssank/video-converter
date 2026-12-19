@@ -1,8 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
-    style="@style/Tile" android:layout_width="match_parent" android:layout_height="wrap_content"
-    android:clickable="true" android:focusable="true">
-    <TextView android:id="@+id/tile_value" android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:gravity="center" android:maxLines="1" android:ellipsize="end" android:padding="16dp"
-        android:textAppearance="?attr/textAppearanceTitleMedium" />
-</com.google.android.material.card.MaterialCardView>

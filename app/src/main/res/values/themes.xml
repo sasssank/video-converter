@@ -21,7 +21,7 @@
         <item name="colorOutlineVariant">#232E42</item>
         <item name="colorError">#FF5C6C</item>
         <item name="android:colorBackground">#080D17</item>
-        <item name="android:windowBackground">#080D17</item>
+        <item name="android:windowBackground">#050816</item>
     </style>
     <style name="Section" parent="Widget.Material3.CardView.Outlined">
         <item name="android:layout_width">match_parent</item>

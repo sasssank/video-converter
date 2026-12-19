@@ -2,8 +2,9 @@ package com.sasank.videoconverter
 
 import android.Manifest
 import android.content.Intent
-import android.content.res.ColorStateList
 import android.graphics.Color
+import android.graphics.Typeface
+import android.view.Gravity
 import android.media.ThumbnailUtils
 import android.net.Uri
 import android.os.*
@@ -19,21 +20,13 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
-import com.google.android.material.R as M
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.color.MaterialColors
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import com.google.android.material.progressindicator.CircularProgressIndicator
 import java.io.File
 import kotlin.concurrent.thread
 
-/** A tappable tile that opens a list of choices and shows the current one. */
-class Tile(
-    private val card: View, private val title: String, private val onChange: () -> Unit,
-    icon: Int = 0, valueIcon: Int = 0
-) {
+/** A tappable field that opens a list of choices and shows the current one. */
+class Tile(private val card: View, private val title: String, private val onChange: () -> Unit) {
     private val value: TextView = card.findViewById(R.id.tile_value)
-    private val badge: TextView? = card.findViewById(R.id.tile_badge)
     private var list: List<String> = emptyList()
     private var shown: List<String> = emptyList()
     var index = 0
@@ -42,9 +35,7 @@ class Tile(
         set(v) { field = v; card.isEnabled = v; card.alpha = if (v) 1f else 0.4f }
 
     init {
-        card.findViewById<TextView>(R.id.tile_label)?.text = title
-        if (icon != 0) card.findViewById<ImageView>(R.id.tile_icon)?.apply { setImageResource(icon); visibility = View.VISIBLE }
-        if (valueIcon != 0) card.findViewById<ImageView>(R.id.tile_value_icon)?.apply { setImageResource(valueIcon); visibility = View.VISIBLE }
+        card.findViewById<TextView>(R.id.tile_label).text = title
         card.setOnClickListener {
             if (!enabled) return@setOnClickListener
             MaterialAlertDialogBuilder(card.context).setTitle(title)
@@ -57,30 +48,33 @@ class Tile(
     fun items(l: List<String>, selected: Int = 0, short: List<String> = l) {
         list = l; shown = short; index = selected; value.text = short[selected]
     }
-
-    fun badge(show: Boolean) { badge?.visibility = if (show) View.VISIBLE else View.GONE }
 }
 
-/** A row of pills where exactly one is selected. [track] draws a filled bar; otherwise separate outlined pills. */
+/** A row of glass pills where exactly one is selected. [compact] pills hug their text; otherwise they share the row. */
 class Pills(
-    private val row: LinearLayout, labels: List<String>, selected: Int,
-    private val track: Boolean, private val onChange: () -> Unit
+    private val row: LinearLayout, private val labels: List<String>, selected: Int,
+    private val compact: Boolean, private val onChange: () -> Unit
 ) {
     var index = selected
         private set
-    private val buttons = ArrayList<MaterialButton>()
+    private val views = ArrayList<TextView>()
     var enabled: Boolean = true
-        set(v) { field = v; buttons.forEach { it.isEnabled = v }; row.alpha = if (v) 1f else 0.4f }
+        set(v) { field = v; views.forEach { it.isEnabled = v }; row.alpha = if (v) 1f else 0.4f }
 
     init {
         val d = row.resources.displayMetrics.density
         labels.forEachIndexed { i, label ->
-            buttons.add(MaterialButton(row.context, null, M.attr.materialButtonOutlinedStyle).apply {
-                text = label; isAllCaps = false; textSize = 16f
-                insetTop = 0; insetBottom = 0; minimumHeight = 0
-                layoutParams = LinearLayout.LayoutParams(0, (50 * d).toInt(), 1f).apply {
-                    val m = ((if (track) 0 else 4) * d).toInt(); setMargins(m, 0, m, 0)
-                }
+            views.add(TextView(row.context).apply {
+                text = label; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
+                textSize = if (compact) 18f else 15f
+                minHeight = (if (compact) 52 else 44).times(d).toInt()
+                val h = ((if (compact) 26 else 8) * d).toInt()
+                setPadding(h, 0, h, 0)
+                isClickable = true
+                layoutParams = if (compact) LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+                    .apply { marginEnd = (10 * d).toInt() }
+                else LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.7f + label.length * 0.15f)
+                    .apply { marginEnd = (6 * d).toInt() }
                 setOnClickListener { index = i; paint(); onChange() }
             }.also { row.addView(it) })
         }
@@ -89,19 +83,9 @@ class Pills(
 
     private fun paint() {
         val d = row.resources.displayMetrics.density
-        buttons.forEachIndexed { i, b ->
-            val sel = i == index
-            fun c(a: Int) = MaterialColors.getColor(b, a)
-            if (track) {
-                b.backgroundTintList = ColorStateList.valueOf(if (sel) c(androidx.appcompat.R.attr.colorPrimary) else Color.TRANSPARENT)
-                b.setTextColor(if (sel) c(M.attr.colorOnPrimary) else c(M.attr.colorOnSurface))
-                b.strokeWidth = 0
-            } else {
-                b.backgroundTintList = ColorStateList.valueOf(if (sel) c(M.attr.colorPrimaryContainer) else Color.TRANSPARENT)
-                b.setTextColor(if (sel) c(M.attr.colorOnPrimaryContainer) else c(M.attr.colorOnSurface))
-                b.strokeColor = ColorStateList.valueOf(if (sel) c(androidx.appcompat.R.attr.colorPrimary) else c(M.attr.colorOutline))
-                b.strokeWidth = ((if (sel) 2 else 1) * d).toInt()
-            }
+        views.forEachIndexed { i, v ->
+            v.background = GlassDrawable(40 * d, i == index, d)
+            v.setTypeface(null, if (i == index) Typeface.BOLD else Typeface.NORMAL)
         }
     }
 }
@@ -135,21 +119,21 @@ class MainActivity : AppCompatActivity() {
 
         container = Pills(findViewById(R.id.pills_container), Container.values().map { it.label }, 0, true) { refresh() }
         channels = Pills(findViewById(R.id.pills_channels), listOf("Original", "7.1", "5.1", "Stereo"), 0, false) { refresh() }
-        video = Tile(findViewById(R.id.t_video), "Video Codec", { refresh() })
-        videoRate = Tile(findViewById(R.id.t_bitrate), "Bitrate", { refresh() }, icon = R.drawable.ic_wave)
-        height = Tile(findViewById(R.id.t_res), "Resolution", { refresh() }, icon = R.drawable.ic_aspect)
-        fps = Tile(findViewById(R.id.t_fps), "Frame Rate", { refresh() }, icon = R.drawable.ic_frame)
-        speed = Tile(findViewById(R.id.t_speed), "Engine Speed", { refresh() }, valueIcon = R.drawable.ic_bolt)
-        track = Tile(findViewById(R.id.t_track), "Audio track", { refresh() })
-        audio = Tile(findViewById(R.id.t_format), "Audio format", { refresh() })
+        video = Tile(findViewById(R.id.t_video), "Codec", { refresh() })
+        videoRate = Tile(findViewById(R.id.t_bitrate), "Bitrate", { refresh() })
+        height = Tile(findViewById(R.id.t_res), "Resolution", { refresh() })
+        fps = Tile(findViewById(R.id.t_fps), "FPS", { refresh() })
+        speed = Tile(findViewById(R.id.t_speed), "Speed", { refresh() })
+        track = Tile(findViewById(R.id.t_track), "Tracks", { refresh() })
+        audio = Tile(findViewById(R.id.t_format), "Format", { refresh() })
         audioKbps = Tile(findViewById(R.id.t_abitrate), "Bitrate", { refresh() })
 
-        video.items(VideoFormat.values().map { it.label }, 1, listOf("Copy", "H.264", "H.265", "AV1"))
-        videoRate.items(videoRates.map { if (it == 0) "Original" else "${it / 1000} Mbps" }, 4)
-        height.items(heights.map { if (it == 0) "Original" else "${it}p" })
-        fps.items(rates.map { if (it == 0) "Original" else "$it fps" })
+        video.items(VideoFormat.values().map { it.label }, 1, listOf("Copy", "H.264 HW", "H.265 HW", "AV1"))
+        videoRate.items(videoRates.map { if (it == 0) "Keep original" else "${it / 1000} Mbps" }, 4)
+        height.items(heights.map { if (it == 0) "Keep original" else "${it}p" })
+        fps.items(rates.map { if (it == 0) "Keep original" else "$it fps" })
         speed.items(listOf("Fast (hardware decoding)", "Fastest (hardware, quick resize)", "Safe (software decoding)"), 0,
-            listOf("Fast Hardware Decoding", "Fastest (quick resize)", "Safe Software Decoding"))
+            listOf("Fast HW", "Fastest HW", "Safe (CPU)"))
         track.items(listOf("All tracks"))
         audio.items(AudioFormat.values().map { it.label })
         audioKbps.items(audioRates.map { "$it kbps" }, 3)
@@ -196,7 +180,6 @@ class MainActivity : AppCompatActivity() {
     private fun refresh() {
         val s = settings()
         val encodeVideo = s.video != VideoFormat.COPY
-        video.badge(s.video == VideoFormat.H264 || s.video == VideoFormat.H265)
         videoRate.enabled = encodeVideo
         height.enabled = encodeVideo
         fps.enabled = encodeVideo
@@ -226,19 +209,15 @@ class MainActivity : AppCompatActivity() {
         } else requestPermissions(arrayOf(Manifest.permission.WRITE_EXTERNAL_STORAGE), 1)
     }
 
-    private fun resLabel(h: Int) = when { h >= 2160 -> "4K"; h >= 1440 -> "2K"; h >= 1080 -> "FHD"; h >= 720 -> "HD"; else -> "SD" }
-
     private fun select(paths: List<String>) {
         files.clear(); files.addAll(paths); info = null
         val name = findViewById<TextView>(R.id.src_name)
-        val badge = findViewById<TextView>(R.id.src_badge)
         val sub = findViewById<TextView>(R.id.src_sub)
         val thumb = findViewById<ImageView>(R.id.src_thumb)
         name.text = File(paths[0]).name + if (paths.size > 1) "  +${paths.size - 1} more" else ""
-        badge.visibility = View.GONE
         sub.text = "Reading file…"
         thumb.setImageDrawable(null)
-        findViewById<MaterialButton>(R.id.src_change).text = "Change"
+        findViewById<TextView>(R.id.src_change_text).text = "Change"
         thread {
             val result = runCatching { probe(this, paths[0]) }
             val bmp = runCatching { ThumbnailUtils.createVideoThumbnail(File(paths[0]), Size(400, 300), null) }.getOrNull()
@@ -247,9 +226,7 @@ class MainActivity : AppCompatActivity() {
                 bmp?.let { thumb.setImageBitmap(it) }
                 result.onSuccess { i ->
                     info = i
-                    badge.text = resLabel(i.height) + if (i.hdr) " HDR" else ""
-                    badge.visibility = View.VISIBLE
-                    sub.text = "${i.videoCodec.uppercase()} · ${i.width}x${i.height} · ${i.audio.size} audio" +
+                    sub.text = "${i.height}p • ${i.videoCodec.uppercase()}" + (if (i.hdr) " • HDR" else "") + " • ${i.audio.size} audio" +
                         if (paths.size > 1) "\nSettings read from the first file" else ""
                     track.items(listOf("All tracks") + i.audio.mapIndexed { n, t -> t.label(n + 1) })
                 }.onFailure { sub.text = it.message }
@@ -285,7 +262,7 @@ class MainActivity : AppCompatActivity() {
             val running = ConvertService.running
             findViewById<View>(R.id.convert).visibility = if (running) View.GONE else View.VISIBLE
             findViewById<View>(R.id.run_card).visibility = if (running) View.VISIBLE else View.GONE
-            findViewById<CircularProgressIndicator>(R.id.run_ring).setProgressCompat(ConvertService.percent, true)
+            findViewById<GradientBar>(R.id.run_bar).progress = ConvertService.percent
             findViewById<TextView>(R.id.run_percent).text = "${ConvertService.percent}%"
             findViewById<TextView>(R.id.run_title).text = ConvertService.title
             findViewById<TextView>(R.id.run_detail).text = ConvertService.detail.ifEmpty { "Starting…" }
