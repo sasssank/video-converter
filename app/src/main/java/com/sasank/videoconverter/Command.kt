@@ -79,7 +79,7 @@ fun hwDecoder(codec: String): String? = mapOf(
     "mpeg2video" to "mpeg2_mediacodec", "vp8" to "vp8_mediacodec", "mpeg4" to "mpeg4_mediacodec")[codec]
 
 fun buildArgs(s: Settings, info: MediaInfo, input: String, output: String, hwDecode: Boolean = false): List<String> {
-    val a = mutableListOf("-hide_banner", "-nostdin", "-y", "-nostats", "-progress", "pipe:1")
+    val a = mutableListOf("-hide_banner", "-loglevel", "error", "-nostdin", "-y", "-nostats", "-progress", "pipe:1")
     if (hwDecode) hwDecoder(info.videoCodec)?.let { a += listOf("-c:v", it) }
     a += listOf("-i", input)
     val tracks = selectedTracks(s, info)

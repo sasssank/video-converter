@@ -33,7 +33,6 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
-import com.google.android.material.color.DynamicColors
 import com.google.android.material.color.MaterialColors
 import com.google.android.material.R as M
 import java.io.File
@@ -62,7 +61,6 @@ class PickerActivity : AppCompatActivity() {
     private val adapter = FileAdapter()
 
     override fun onCreate(state: Bundle?) {
-        DynamicColors.applyToActivityIfAvailable(this)
         super.onCreate(state)
         setContentView(R.layout.activity_picker)
         edgeToEdge()
@@ -103,7 +101,7 @@ class PickerActivity : AppCompatActivity() {
         @Suppress("DEPRECATION") run { window.statusBarColor = 0; window.navigationBarColor = 0 }
         val night = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
         WindowCompat.getInsetsController(window, window.decorView).apply {
-            isAppearanceLightStatusBars = !night; isAppearanceLightNavigationBars = !night
+            isAppearanceLightStatusBars = false; isAppearanceLightNavigationBars = false
         }
         val topView = findViewById<View>(R.id.top)
         val bar = findViewById<View>(R.id.bar)

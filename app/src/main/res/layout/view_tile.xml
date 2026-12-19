@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<com.google.android.material.card.MaterialCardView xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/Tile" android:layout_width="match_parent" android:layout_height="wrap_content"
+    android:clickable="true" android:focusable="true">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="18dp">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical" android:orientation="horizontal">
+            <TextView android:id="@+id/tile_label" android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:textColor="?attr/colorOnSurfaceVariant"
+                android:textAppearance="?attr/textAppearanceBodyLarge" />
+            <ImageView android:id="@+id/tile_icon" android:layout_width="22dp" android:layout_height="22dp"
+                android:visibility="gone" android:importantForAccessibility="no" app:tint="?attr/colorOnSurfaceVariant"
+                xmlns:app="http://schemas.android.com/apk/res-auto" />
+        </LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp" android:gravity="center_vertical" android:orientation="horizontal">
+            <ImageView android:id="@+id/tile_value_icon" android:layout_width="26dp" android:layout_height="26dp"
+                android:layout_marginEnd="10dp" android:visibility="gone" android:importantForAccessibility="no"
+                app:tint="?attr/colorPrimary" xmlns:app="http://schemas.android.com/apk/res-auto" />
+            <TextView android:id="@+id/tile_value" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:maxLines="1" android:ellipsize="end" android:textStyle="bold"
+                android:textAppearance="?attr/textAppearanceTitleLarge" />
+            <TextView android:id="@+id/tile_badge" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                android:layout_marginStart="10dp" android:background="@drawable/bg_badge_outline" android:text="HW"
+                android:paddingHorizontal="9dp" android:paddingVertical="3dp" android:textColor="?attr/colorPrimary"
+                android:textStyle="bold" android:textSize="13sp" android:visibility="gone" />
+        </LinearLayout>
+    </LinearLayout>
+</com.google.android.material.card.MaterialCardView>

@@ -15,6 +15,7 @@ class ConvertService : Service() {
         @Volatile var status = ""
         @Volatile var percent = 0
         @Volatile var detail = ""
+        @Volatile var title = ""
     }
 
     @Volatile private var process: Process? = null
@@ -46,7 +47,7 @@ class ConvertService : Service() {
             val results = mutableListOf<String>()
             try {
                 files.forEachIndexed { i, path ->
-                    if (!cancelled) results += convert(path, settings, "${i + 1}/${files.size}")
+                    if (!cancelled) results += convert(path, settings, "${i + 1} of ${files.size}")
                 }
             } finally {
                 status = (if (cancelled) "Cancelled\n" else "Finished\n") + results.joinToString("\n")
@@ -78,6 +79,7 @@ class ConvertService : Service() {
             for (attempt in 0..(if (canHw) 1 else 0)) {
                 val hw = canHw && attempt == 0
                 percent = 0; detail = ""
+                title = "Converting $count"
                 status = "Converting $count: ${src.name}" + if (canHw && !hw) "\nHardware decoding failed, using software decoding" else ""
                 code = run(buildArgs(s, info, path, target.absolutePath, hw), info, log)
                 if (code == 0 || cancelled) break
@@ -97,30 +99,40 @@ class ConvertService : Service() {
         }
     }
 
-    /** Runs FFmpeg, updating progress, speed and time left. Returns its exit code. */
+    private fun eta(sec: Int) = when {
+        sec >= 3600 -> "${sec / 3600}h ${sec % 3600 / 60}m"
+        sec >= 60 -> "${sec / 60}m ${sec % 60}s"
+        else -> "${sec}s"
+    }
+
+    /** Runs FFmpeg and reports progress, the current (not average) speed, time left and phone heat. */
     private fun run(args: List<String>, info: MediaInfo, log: File): Int {
         val p = ProcessBuilder(listOf(binary(this, "ffmpeg")) + args).redirectError(log).start()
         process = p
         if (cancelled) p.destroy()
+        val power = getSystemService(PowerManager::class.java)
+        val samples = java.util.ArrayDeque<Pair<Long, Double>>()
         var last = 0L
-        var seconds = 0.0
         p.inputStream.bufferedReader().forEachLine { line ->
-            when {
-                line.startsWith("out_time_us=") && info.duration > 0 -> {
-                    val us = line.substringAfter('=').toLongOrNull() ?: return@forEachLine
-                    seconds = us / 1_000_000.0
-                    percent = (seconds * 100 / info.duration).toInt().coerceIn(0, 100)
+            if (line.startsWith("out_time_us=") && info.duration > 0) {
+                val us = line.substringAfter('=').toLongOrNull() ?: return@forEachLine
+                val sec = us / 1_000_000.0
+                val now = SystemClock.elapsedRealtime()
+                percent = (sec * 100 / info.duration).toInt().coerceIn(0, 100)
+                samples.addLast(now to sec)
+                while (samples.size > 2 && now - samples.peekFirst()!!.first > 10_000) samples.removeFirst()
+                val (t0, s0) = samples.peekFirst()!!
+                if (now - t0 >= 3000) {
+                    val x = (sec - s0) / ((now - t0) / 1000.0)
+                    if (x > 0.01) {
+                        val left = ((info.duration - sec) / x).toInt().coerceAtLeast(0)
+                        detail = "ETA ${eta(left)} · %.1fx".format(x) +
+                            if (power.currentThermalStatus >= PowerManager.THERMAL_STATUS_MODERATE) "\nPhone is hot and slowing down" else ""
+                    }
                 }
-                line.startsWith("speed=") -> {
-                    val x = line.substringAfter('=').trim().removeSuffix("x").trim().toDoubleOrNull()
-                    if (x != null && x > 0 && info.duration > 0) {
-                        val left = ((info.duration - seconds) / x).toInt().coerceAtLeast(0)
-                        detail = "Speed %.1fx, about %s left".format(x, if (left >= 60) "${left / 60} min" else "$left sec")
-                    }
-                    if (SystemClock.elapsedRealtime() - last > 1000) {
-                        last = SystemClock.elapsedRealtime()
-                        getSystemService(NotificationManager::class.java).notify(1, notification())
-                    }
+                if (now - last > 1000) {
+                    last = now
+                    getSystemService(NotificationManager::class.java).notify(1, notification())
                 }
             }
         }
