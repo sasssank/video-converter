@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
+import android.util.TypedValue
+import androidx.core.widget.TextViewCompat
 import android.view.Gravity
 import android.media.ThumbnailUtils
 import android.net.Uri
@@ -50,10 +52,10 @@ class Tile(private val card: View, private val title: String, private val onChan
     }
 }
 
-/** A row of glass pills where exactly one is selected. [compact] pills hug their text; otherwise they share the row. */
+/** A row of equal-width glass pills where exactly one is selected. Text shrinks to fit, never wraps. */
 class Pills(
     private val row: LinearLayout, private val labels: List<String>, selected: Int,
-    private val compact: Boolean, private val onChange: () -> Unit
+    private val tall: Boolean, private val onChange: () -> Unit
 ) {
     var index = selected
         private set
@@ -66,15 +68,11 @@ class Pills(
         labels.forEachIndexed { i, label ->
             views.add(TextView(row.context).apply {
                 text = label; gravity = Gravity.CENTER; setTextColor(Color.WHITE)
-                textSize = if (compact) 18f else 15f
-                minHeight = (if (compact) 52 else 44).times(d).toInt()
-                val h = ((if (compact) 26 else 8) * d).toInt()
-                setPadding(h, 0, h, 0)
-                isClickable = true
-                layoutParams = if (compact) LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
-                    .apply { marginEnd = (10 * d).toInt() }
-                else LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 0.7f + label.length * 0.15f)
-                    .apply { marginEnd = (6 * d).toInt() }
+                maxLines = 1; isClickable = true
+                setPadding((10 * d).toInt(), 0, (10 * d).toInt(), 0)
+                TextViewCompat.setAutoSizeTextTypeUniformWithConfiguration(this, 12, if (tall) 19 else 16, 1, TypedValue.COMPLEX_UNIT_SP)
+                layoutParams = LinearLayout.LayoutParams(0, ((if (tall) 54 else 48) * d).toInt(), 1f)
+                    .apply { if (i < labels.lastIndex) marginEnd = (8 * d).toInt() }
                 setOnClickListener { index = i; paint(); onChange() }
             }.also { row.addView(it) })
         }
@@ -187,9 +185,11 @@ class MainActivity : AppCompatActivity() {
         channels.enabled = s.audio != AudioFormat.COPY
         audioKbps.enabled = s.audio != AudioFormat.COPY && !s.audio.lossless
         val i = info
-        findViewById<TextView>(R.id.estimate).text = if (i == null) "" else validate(s, i)
+        val est = findViewById<TextView>(R.id.estimate)
+        est.text = if (i == null) "" else validate(s, i)
             ?: estimateMb(s, i)?.let { "Estimated size: about %.0f MB".format(it) }
             ?: "Size estimate not available for copied or lossless streams"
+        est.visibility = if (est.text.isEmpty()) View.GONE else View.VISIBLE
     }
 
     private fun hasStorage() =

@@ -8,7 +8,8 @@
 
     <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
         <ScrollView android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-            android:clipToPadding="false" android:overScrollMode="never">
+            android:clipToPadding="false" android:overScrollMode="never"
+            android:scrollbars="none" android:fadingEdge="none" android:requiresFadingEdge="none">
             <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:orientation="vertical" android:paddingHorizontal="20dp" android:paddingBottom="16dp">
 
@@ -84,13 +85,10 @@
                         android:layout_height="wrap_content" />
                     <include layout="@layout/view_line" android:id="@+id/t_abitrate" android:layout_width="match_parent"
                         android:layout_height="wrap_content" />
-                    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="6dp"
-                        android:gravity="center_vertical" android:orientation="horizontal">
-                        <TextView android:layout_width="96dp" android:layout_height="wrap_content" android:text="Channels"
-                            android:textColor="?attr/colorOnSurfaceVariant" android:textSize="18sp" />
-                        <LinearLayout android:id="@+id/pills_channels" android:layout_width="0dp" android:layout_height="wrap_content"
-                            android:layout_weight="1" android:orientation="horizontal" />
-                    </LinearLayout>
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="12dp"
+                        android:text="Channels" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="18sp" />
+                    <LinearLayout android:id="@+id/pills_channels" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp" android:orientation="horizontal" />
                     <TextView android:id="@+id/estimate" android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:layout_marginTop="14dp" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="15sp" />
                 </com.sasank.videoconverter.GlassLinear>

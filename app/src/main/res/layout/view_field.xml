@@ -3,16 +3,18 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent" android:layout_height="wrap_content"
     android:clickable="true" android:focusable="true" android:gravity="center_vertical"
-    android:orientation="horizontal" android:paddingStart="22dp" android:paddingEnd="14dp"
-    android:paddingVertical="14dp" app:glassRadius="40dp">
+    android:orientation="horizontal" android:paddingStart="20dp" android:paddingEnd="10dp"
+    android:paddingVertical="12dp" app:glassRadius="40dp">
     <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
         android:orientation="vertical">
         <TextView android:id="@+id/tile_label" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:textColor="?attr/colorOnSurfaceVariant" android:textSize="15sp" />
+            android:textColor="?attr/colorOnSurfaceVariant" android:textSize="14sp" android:maxLines="1" />
         <TextView android:id="@+id/tile_value" android:layout_width="match_parent" android:layout_height="wrap_content"
             android:layout_marginTop="2dp" android:maxLines="1" android:ellipsize="end" android:textColor="#FFFFFF"
-            android:textSize="20sp" android:textStyle="bold" />
+            android:textSize="19sp" android:textStyle="bold"
+            android:autoSizeTextType="uniform" android:autoSizeMinTextSize="11sp" android:autoSizeMaxTextSize="19sp"
+            android:autoSizeStepGranularity="1sp" />
     </LinearLayout>
-    <ImageView android:layout_width="24dp" android:layout_height="24dp" android:src="@drawable/ic_chevron_down"
+    <ImageView android:layout_width="22dp" android:layout_height="22dp" android:src="@drawable/ic_chevron_down"
         android:alpha="0.8" android:importantForAccessibility="no" />
 </com.sasank.videoconverter.GlassLinear>
