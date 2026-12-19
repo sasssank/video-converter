@@ -93,13 +93,13 @@ class Pills(
             val sel = i == index
             fun c(a: Int) = MaterialColors.getColor(b, a)
             if (track) {
-                b.backgroundTintList = ColorStateList.valueOf(if (sel) c(M.attr.colorPrimary) else Color.TRANSPARENT)
+                b.backgroundTintList = ColorStateList.valueOf(if (sel) c(androidx.appcompat.R.attr.colorPrimary) else Color.TRANSPARENT)
                 b.setTextColor(if (sel) c(M.attr.colorOnPrimary) else c(M.attr.colorOnSurface))
                 b.strokeWidth = 0
             } else {
                 b.backgroundTintList = ColorStateList.valueOf(if (sel) c(M.attr.colorPrimaryContainer) else Color.TRANSPARENT)
                 b.setTextColor(if (sel) c(M.attr.colorOnPrimaryContainer) else c(M.attr.colorOnSurface))
-                b.strokeColor = ColorStateList.valueOf(if (sel) c(M.attr.colorPrimary) else c(M.attr.colorOutline))
+                b.strokeColor = ColorStateList.valueOf(if (sel) c(androidx.appcompat.R.attr.colorPrimary) else c(M.attr.colorOutline))
                 b.strokeWidth = ((if (sel) 2 else 1) * d).toInt()
             }
         }
