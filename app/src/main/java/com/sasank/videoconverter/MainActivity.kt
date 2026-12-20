@@ -51,6 +51,8 @@ class Tile(
         }
     }
 
+    fun show(text: String) { value.text = text }
+
     fun items(l: List<String>, selected: Int = 0, short: List<String> = l) {
         list = l; shown = short; index = selected; value.text = short[selected]
     }
@@ -83,6 +85,8 @@ class Pills(
         paint()
     }
 
+    fun select(i: Int) { index = i; paint() }
+
     private fun paint() {
         val d = row.resources.displayMetrics.density
         views.forEachIndexed { i, v ->
@@ -109,6 +113,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var audioKbps: Tile
     private lateinit var upmix: Tile
     private lateinit var bass: Tile
+    private lateinit var vPct: Tile
+    private lateinit var aPct: Tile
+    private lateinit var compressSwitch: android.widget.CompoundButton
+    private lateinit var hqBox: android.widget.CompoundButton
+    private val pcts = listOf(100, 90, 80, 70, 60, 50, 40, 30)
 
     private val videoRates = listOf(0, 4000, 6000, 8000, 12000, 16000, 20000)
     private val heights = listOf(0, 2160, 1440, 1080, 720, 480)
@@ -135,6 +144,19 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Choose DD (AC-3) as the audio format and a stereo track to use the upmixer", Toast.LENGTH_LONG).show()
         }
 
+        compressSwitch = findViewById(R.id.compress_switch)
+        hqBox = findViewById(R.id.hq_box)
+        compressSwitch.setOnCheckedChangeListener { _, on ->
+            if (on && video.index == 0) { video.items(VideoFormat.values().map { it.label }, 1, listOf("Copy", "H.264 HW", "H.265 HW", "AV1")) }
+            refresh()
+        }
+        hqBox.setOnCheckedChangeListener { _, _ -> refresh() }
+        findViewById<View>(R.id.compress_row).setOnClickListener { compressSwitch.toggle() }
+        findViewById<View>(R.id.hq_row).setOnClickListener { hqBox.toggle() }
+        vPct = Tile(findViewById(R.id.t_vpct), "Video bitrate", { refresh() })
+        aPct = Tile(findViewById(R.id.t_apct), "Audio bitrate", { refresh() })
+        vPct.items(pcts.map { "$it% of original" }, 3, pcts.map { "$it%" })
+        aPct.items(pcts.map { "$it%" }, 0)
         bass = Tile(findViewById(R.id.t_bass), "Bass", { refresh() })
         bass.items(listOf("Standard (LFE + full-range speakers)", "Redirect (bass moved to LFE)", "No LFE"), 0, listOf("Standard", "Redirect", "No LFE"))
 
@@ -186,9 +208,13 @@ class MainActivity : AppCompatActivity() {
         track.index - 1,
         channelChoices[channels.index],
         audioRates[audioKbps.index],
-        speed.index,
+        if (hqBox.isChecked && compressSwitch.isChecked) 2 else speed.index,
         upmix.enabled && upmix.index == 1,
-        bass.index
+        bass.index,
+        compressSwitch.isChecked,
+        hqBox.isChecked,
+        pcts[vPct.index],
+        pcts[aPct.index]
     )
 
     private fun refresh() {
@@ -198,15 +224,22 @@ class MainActivity : AppCompatActivity() {
         upmix.enabled = first.audio == AudioFormat.AC3 && (src == null || selectedTracks(first, src).any { src.audio[it].channels == 2 })
         val s = settings()
         val encodeVideo = s.video != VideoFormat.COPY
-        videoRate.enabled = encodeVideo
+        val on = s.compress
+        findViewById<View>(R.id.compress_opts).visibility = if (on) View.VISIBLE else View.GONE
+        videoRate.enabled = encodeVideo && !on
         height.enabled = encodeVideo
         fps.enabled = encodeVideo
-        speed.enabled = encodeVideo
+        speed.enabled = encodeVideo && !(on && s.hq)
         val i = info
         bass.enabled = upmix.enabled && upmix.index == 1
         findViewById<View>(R.id.t_bass).visibility = if (bass.enabled) View.VISIBLE else View.GONE
         val upmixAll = s.upmix && i != null && selectedTracks(s, i).all { i.audio[it].channels == 2 }
-        channels.enabled = !s.audio.copies && !upmixAll
+        channels.enabled = !s.audio.copies && !upmixAll && !on
+        if (on && channels.index != 0) channels.select(0)
+        vPct.enabled = encodeVideo
+        aPct.enabled = !s.audio.copies && !s.audio.lossless
+        if (i != null) vPct.show("${effectiveKbps(s, i)} kbps  ·  ${s.vPct}%") else vPct.show("${s.vPct}%")
+        aPct.show("${audioKbpsFor(s)} kbps  ·  ${s.aPct}%")
         audioKbps.enabled = !s.audio.copies && !s.audio.lossless
         val est = findViewById<TextView>(R.id.estimate)
         est.text = if (i == null) "" else validate(s, i)

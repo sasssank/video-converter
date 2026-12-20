@@ -1,5 +1,6 @@
 package com.sasank.videoconverter
 
+import kotlin.math.abs
 import java.io.Serializable
 
 enum class Container(val label: String, val ext: String) { MKV("MKV", "mkv"), MP4("MP4", "mp4"), M2TS("M2TS", "m2ts") }
@@ -38,7 +39,11 @@ data class Settings(
     val audioKbps: Int,
     val speed: Int = 0,       // 0 fast (hardware decode), 1 fastest, 2 safe (software decode)
     val upmix: Boolean = false, // stereo tracks become 5.1 (Dolby Digital only)
-    val bass: Int = 0           // upmixer bass management: 0 standard, 1 redirect to LFE, 2 no LFE
+    val bass: Int = 0,          // upmixer bass management: 0 standard, 1 redirect to LFE, 2 no LFE
+    val compress: Boolean = false, // lower the video and audio bitrates by a percentage; channel layout is never changed
+    val hq: Boolean = false,       // high quality: software decoding, bicubic resize, slower AV1 preset
+    val vPct: Int = 100,
+    val aPct: Int = 100
 ) : Serializable
 
 /** Returns a message if these settings cannot produce a valid file, otherwise null. */
@@ -60,7 +65,17 @@ fun validate(s: Settings, info: MediaInfo): String? {
 }
 
 /** Video bitrate to use: the chosen one, or the source's own when set to "keep original" (0). */
-fun effectiveKbps(s: Settings, info: MediaInfo) = if (s.videoKbps > 0) s.videoKbps else if (info.videoKbps > 0) info.videoKbps else 12000
+fun sourceKbps(info: MediaInfo) = if (info.videoKbps > 0) info.videoKbps else 12000
+
+fun effectiveKbps(s: Settings, info: MediaInfo) =
+    if (s.compress) maxOf(sourceKbps(info) * s.vPct / 100, 300)
+    else if (s.videoKbps > 0) s.videoKbps else sourceKbps(info)
+
+val AUDIO_RATES = listOf(128, 192, 256, 384, 448, 640, 768, 1024, 1509)
+
+/** Audio bitrate to use: the chosen one, or the chosen one scaled by the compression percentage (snapped to a standard rate). */
+fun audioKbpsFor(s: Settings) =
+    if (s.compress) AUDIO_RATES.minByOrNull { abs(it - s.audioKbps * s.aPct / 100) } ?: s.audioKbps else s.audioKbps
 
 fun selectedTracks(s: Settings, info: MediaInfo): List<Int> = when {
     info.audio.isEmpty() -> emptyList()
@@ -118,7 +133,7 @@ fun buildArgs(s: Settings, info: MediaInfo, input: String, output: String, hwDec
             if (s.fps > 0) filters += "fps=${s.fps}"
             filters += if (s.video == VideoFormat.AV1) "format=yuv420p" else "format=nv12"
             a += listOf("-vf", filters.joinToString(","))
-            if (s.video == VideoFormat.AV1) a += listOf("-preset", "10")
+            if (s.video == VideoFormat.AV1) a += listOf("-preset", if (s.hq) "6" else "10")
         }
         val hevc = s.video == VideoFormat.H265 || (s.video == VideoFormat.COPY && info.videoCodec == "hevc")
         if (hevc && s.container == Container.MP4) a += listOf("-tag:v", "hvc1")
@@ -133,10 +148,10 @@ fun buildArgs(s: Settings, info: MediaInfo, input: String, output: String, hwDec
         if (!s.audio.lossless) {
             // Encoder limits: AC-3 tops out at 640k, Opus at 256k per channel, DTS 5.1 needs 768k or more.
             val kbps = when (s.audio) {
-                AudioFormat.AC3 -> minOf(if (up) maxOf(s.audioKbps, 384) else s.audioKbps, 640)
-                AudioFormat.OPUS -> minOf(s.audioKbps, 256 * ch)
-                AudioFormat.DTS -> maxOf(s.audioKbps, if (ch == 6) 768 else 384)
-                else -> s.audioKbps
+                AudioFormat.AC3 -> minOf(if (up) maxOf(audioKbpsFor(s), 384) else audioKbpsFor(s), 640)
+                AudioFormat.OPUS -> minOf(audioKbpsFor(s), 256 * ch)
+                AudioFormat.DTS -> maxOf(audioKbpsFor(s), if (ch == 6) 768 else 384)
+                else -> audioKbpsFor(s)
             }
             a += listOf("-b:a:$i", "${kbps}k")
         }
@@ -156,6 +171,6 @@ fun estimateMb(s: Settings, info: MediaInfo): Double? {
     if (info.videoCodec.isNotEmpty() && s.video == VideoFormat.COPY) return null
     val tracks = selectedTracks(s, info)
     if (tracks.isNotEmpty() && (s.audio.copies || s.audio.lossless)) return null
-    val kbps = (if (info.videoCodec.isNotEmpty()) effectiveKbps(s, info) else 0) + s.audioKbps * tracks.size
+    val kbps = (if (info.videoCodec.isNotEmpty()) effectiveKbps(s, info) else 0) + audioKbpsFor(s) * tracks.size
     return kbps * info.duration / 8 / 1024
 }

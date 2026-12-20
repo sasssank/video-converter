@@ -48,6 +48,33 @@
 
                 <com.sasank.videoconverter.GlassLinear android:layout_width="match_parent" android:layout_height="wrap_content"
                     android:layout_marginTop="18dp" android:orientation="vertical" android:padding="22dp" app:glassRadius="36dp">
+                    <LinearLayout android:id="@+id/compress_row" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:gravity="center_vertical" android:orientation="horizontal" android:minHeight="52dp"
+                        android:clickable="true" android:focusable="true">
+                        <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                            android:text="Compress" android:textColor="#FFFFFF" android:textSize="28sp" android:textStyle="bold" />
+                        <com.google.android.material.materialswitch.MaterialSwitch android:id="@+id/compress_switch"
+                            android:layout_width="wrap_content" android:layout_height="wrap_content" android:clickable="false" android:focusable="false" />
+                    </LinearLayout>
+                    <LinearLayout android:id="@+id/compress_opts" android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:orientation="vertical" android:visibility="gone">
+                        <LinearLayout android:id="@+id/hq_row" android:layout_width="match_parent" android:layout_height="wrap_content"
+                            android:layout_marginTop="8dp" android:gravity="center_vertical" android:orientation="horizontal"
+                            android:minHeight="52dp" android:clickable="true" android:focusable="true">
+                            <TextView android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+                                android:text="High Quality  (Slower)" android:textColor="#FFFFFF" android:textSize="20sp" />
+                            <com.google.android.material.checkbox.MaterialCheckBox android:id="@+id/hq_box"
+                                android:layout_width="wrap_content" android:layout_height="wrap_content" android:clickable="false" android:focusable="false" />
+                        </LinearLayout>
+                        <include layout="@layout/view_line" android:id="@+id/t_vpct" android:layout_width="match_parent" android:layout_height="wrap_content" />
+                        <include layout="@layout/view_line" android:id="@+id/t_apct" android:layout_width="match_parent" android:layout_height="wrap_content" />
+                        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp"
+                            android:text="Channel layout is kept (5.1 stays 5.1)." android:textColor="?attr/colorOnSurfaceVariant" android:textSize="15sp" />
+                    </LinearLayout>
+                </com.sasank.videoconverter.GlassLinear>
+
+                <com.sasank.videoconverter.GlassLinear android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp" android:orientation="vertical" android:padding="22dp" app:glassRadius="36dp">
                     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
                 <ImageView android:layout_width="30dp" android:layout_height="30dp" android:src="@drawable/ic_video_cam" app:tint="#9DB4FF" android:importantForAccessibility="no" />
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="14dp" android:text="Video"
