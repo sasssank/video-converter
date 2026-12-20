@@ -134,14 +134,14 @@ class MainActivity : AppCompatActivity() {
         }
 
         video.items(VideoFormat.values().map { it.label }, 1, listOf("Copy", "H.264 HW", "H.265 HW", "AV1"))
-        videoRate.items(videoRates.map { if (it == 0) "Keep original" else "${it / 1000} Mbps" }, 4)
+        videoRate.items(videoRates.map { if (it == 0) "Keep original" else "${it / 1000} Mbps" }, 0)
         height.items(heights.map { if (it == 0) "Keep original" else "${it}p" })
         fps.items(rates.map { if (it == 0) "Keep original" else "$it fps" })
         speed.items(listOf("Fast (hardware decoding)", "Fastest (hardware, quick resize)", "Safe (software decoding)"), 0,
             listOf("Fast HW", "Fastest HW", "Safe (CPU)"))
         track.items(listOf("All tracks"))
         audio.items(AudioFormat.values().map { it.label })
-        audioKbps.items(audioRates.map { "$it kbps" }, 3)
+        audioKbps.items(audioRates.map { "$it kbps" }, audioRates.indexOf(640))
         upmix.items(listOf("Off", "Stereo to 5.1 (Dolby Digital)"), 0, listOf("Off", "Stereo → 5.1"))
 
         findViewById<View>(R.id.src_change).setOnClickListener { chooseVideos() }
