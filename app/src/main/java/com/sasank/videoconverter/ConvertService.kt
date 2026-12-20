@@ -16,6 +16,7 @@ class ConvertService : Service() {
         @Volatile var percent = 0
         @Volatile var detail = ""
         @Volatile var title = ""
+        @Volatile var lastOutput: String? = null
     }
 
     @Volatile private var process: Process? = null
@@ -72,6 +73,7 @@ class ConvertService : Service() {
             var n = 1
             while (target.exists()) target = File(dir, "${src.nameWithoutExtension} (${n++}).${s.container.ext}")
             out = target
+            lastOutput = null
 
             val log = File(cacheDir, "ffmpeg.log")
             val canHw = s.speed != 2 && s.video != VideoFormat.COPY && hwDecoder(info.videoCodec) != null
@@ -87,6 +89,7 @@ class ConvertService : Service() {
             }
             if (code == 0 && !cancelled) {
                 MediaScannerConnection.scanFile(this, arrayOf(target.absolutePath), null, null)
+                lastOutput = target.absolutePath
                 "${target.name}: done"
             } else {
                 target.delete()

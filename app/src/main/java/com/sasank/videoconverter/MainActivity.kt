@@ -15,6 +15,7 @@ import android.util.Size
 import android.view.View
 import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -107,6 +108,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var audio: Tile
     private lateinit var audioKbps: Tile
     private lateinit var upmix: Tile
+    private lateinit var bass: Tile
 
     private val videoRates = listOf(0, 4000, 6000, 8000, 12000, 16000, 20000)
     private val heights = listOf(0, 2160, 1440, 1080, 720, 480)
@@ -133,6 +135,9 @@ class MainActivity : AppCompatActivity() {
             Toast.makeText(this, "Choose DD (AC-3) as the audio format and a stereo track to use the upmixer", Toast.LENGTH_LONG).show()
         }
 
+        bass = Tile(findViewById(R.id.t_bass), "Bass", { refresh() })
+        bass.items(listOf("Standard (LFE + full-range speakers)", "Redirect (bass moved to LFE)", "No LFE"), 0, listOf("Standard", "Redirect", "No LFE"))
+
         video.items(VideoFormat.values().map { it.label }, 1, listOf("Copy", "H.264 HW", "H.265 HW", "AV1"))
         videoRate.items(videoRates.map { if (it == 0) "Keep original" else "${it / 1000} Mbps" }, 0)
         height.items(heights.map { if (it == 0) "Keep original" else "${it}p" })
@@ -144,6 +149,7 @@ class MainActivity : AppCompatActivity() {
         audioKbps.items(audioRates.map { "$it kbps" }, audioRates.indexOf(640))
         upmix.items(listOf("Off", "Stereo to 5.1 (Dolby Digital)"), 0, listOf("Off", "Stereo → 5.1"))
 
+        findViewById<View>(R.id.monitor).setOnClickListener { ConvertService.lastOutput?.let { showMonitor(it) } }
         findViewById<View>(R.id.src_change).setOnClickListener { chooseVideos() }
         findViewById<View>(R.id.convert).setOnClickListener { startConversion() }
         findViewById<View>(R.id.cancel).setOnClickListener { startService(Intent(this, ConvertService::class.java).setAction("cancel")) }
@@ -181,7 +187,8 @@ class MainActivity : AppCompatActivity() {
         channelChoices[channels.index],
         audioRates[audioKbps.index],
         speed.index,
-        upmix.enabled && upmix.index == 1
+        upmix.enabled && upmix.index == 1,
+        bass.index
     )
 
     private fun refresh() {
@@ -196,6 +203,8 @@ class MainActivity : AppCompatActivity() {
         fps.enabled = encodeVideo
         speed.enabled = encodeVideo
         val i = info
+        bass.enabled = upmix.enabled && upmix.index == 1
+        findViewById<View>(R.id.t_bass).visibility = if (bass.enabled) View.VISIBLE else View.GONE
         val upmixAll = s.upmix && i != null && selectedTracks(s, i).all { i.audio[it].channels == 2 }
         channels.enabled = !s.audio.copies && !upmixAll
         audioKbps.enabled = !s.audio.copies && !s.audio.lossless
@@ -275,6 +284,19 @@ class MainActivity : AppCompatActivity() {
         } else begin()
     }
 
+    private fun showMonitor(path: String) {
+        val tv = TextView(this).apply {
+            typeface = android.graphics.Typeface.MONOSPACE; textSize = 14f; setPadding(48, 24, 48, 0)
+            text = "Analysing the first minute of audio…"
+        }
+        val d = MaterialAlertDialogBuilder(this).setTitle("Audio monitor").setView(ScrollView(this).apply { addView(tv) })
+            .setPositiveButton("Close", null).show()
+        Thread {
+            val r = try { analyse(this, path) } catch (e: Exception) { "Could not analyse: ${e.message}" }
+            runOnUiThread { if (d.isShowing) tv.text = r }
+        }.start()
+    }
+
     private val tick = object : Runnable {
         override fun run() {
             val running = ConvertService.running
@@ -287,6 +309,7 @@ class MainActivity : AppCompatActivity() {
             val text = if (!running && ConvertService.status.isNotEmpty())
                 "${ConvertService.status}\n\nSaved in Movies/VideoConverter" else ""
             findViewById<TextView>(R.id.result).text = text
+            findViewById<View>(R.id.monitor).visibility = if (text.isNotEmpty() && ConvertService.lastOutput != null) View.VISIBLE else View.GONE
             findViewById<View>(R.id.result_card).visibility = if (text.isEmpty()) View.GONE else View.VISIBLE
             handler.postDelayed(this, 500)
         }

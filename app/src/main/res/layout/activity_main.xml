@@ -91,6 +91,8 @@
                         android:layout_marginTop="10dp" android:orientation="horizontal" />
                     <include layout="@layout/view_line" android:id="@+id/t_upmix" android:layout_width="match_parent"
                         android:layout_height="wrap_content" android:layout_marginTop="6dp" />
+                    <include layout="@layout/view_line" android:id="@+id/t_bass" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:layout_marginTop="2dp" />
                     <TextView android:id="@+id/estimate" android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:layout_marginTop="14dp" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="15sp" />
                 </com.sasank.videoconverter.GlassLinear>
@@ -100,6 +102,10 @@
                     android:padding="22dp" android:visibility="gone" app:glassRadius="36dp">
                     <TextView android:id="@+id/result" android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:textColor="#FFFFFF" android:textIsSelectable="true" android:textSize="16sp" />
+                    <TextView android:id="@+id/monitor" android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp" android:background="?attr/selectableItemBackground" android:clickable="true"
+                        android:focusable="true" android:minHeight="48dp" android:gravity="center_vertical" android:visibility="gone"
+                        android:text="Monitor audio (levels, phase, balance)" android:textColor="?attr/colorPrimary" android:textSize="17sp" />
                 </com.sasank.videoconverter.GlassLinear>
             </LinearLayout>
         </ScrollView>

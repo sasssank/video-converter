@@ -37,7 +37,8 @@ data class Settings(
     val channels: Int,        // 0 = keep
     val audioKbps: Int,
     val speed: Int = 0,       // 0 fast (hardware decode), 1 fastest, 2 safe (software decode)
-    val upmix: Boolean = false // stereo tracks become 5.1 (Dolby Digital only)
+    val upmix: Boolean = false, // stereo tracks become 5.1 (Dolby Digital only)
+    val bass: Int = 0           // upmixer bass management: 0 standard, 1 redirect to LFE, 2 no LFE
 ) : Serializable
 
 /** Returns a message if these settings cannot produce a valid file, otherwise null. */
@@ -74,7 +75,11 @@ fun outputChannels(source: Int, wanted: Int, max: Int): Int {
 }
 
 /** Stereo to 5.1 upmix filter chain. The filter delays audio by 2048 samples, which is cancelled so sound stays in sync. */
-const val UPMIX_FILTER = "surround=chl_out=5.1(side),atrim=start_sample=2048,asetpts=PTS-2048/SR/TB,volume=1.15,aformat=channel_layouts=5.1(side)"
+fun upmixFilter(bass: Int): String {
+    // LFE is limited to 90-120 Hz (AC-3 LFE channel is band-limited to 120 Hz). Redirect also removes that bass from the main speakers.
+    val lfe = when (bass) { 1 -> "lfe=1:lfe_low=90:lfe_high=120:lfe_mode=sub"; 2 -> "lfe=0"; else -> "lfe=1:lfe_low=90:lfe_high=120" }
+    return "surround=chl_out=5.1(side):$lfe,atrim=start_sample=2048,asetpts=PTS-2048/SR/TB,volume=1.15,aformat=channel_layouts=5.1(side)"
+}
 
 /** True when this audio track is turned from stereo into 5.1 by the upmixer. */
 fun isUpmixed(s: Settings, info: MediaInfo, track: Int) = s.upmix && s.audio == AudioFormat.AC3 && info.audio[track].channels == 2
@@ -124,7 +129,7 @@ fun buildArgs(s: Settings, info: MediaInfo, input: String, output: String, hwDec
         if (s.audio.copies) return@forEachIndexed
         val up = isUpmixed(s, info, src)
         val ch = if (up) 6 else outputChannels(info.audio[src].channels, s.channels, s.audio.maxChannels)
-        a += listOf("-filter:a:$i", if (up) UPMIX_FILTER else "aformat=channel_layouts=${layout(ch, s.audio)}")
+        a += listOf("-filter:a:$i", if (up) upmixFilter(s.bass) else "aformat=channel_layouts=${layout(ch, s.audio)}")
         if (!s.audio.lossless) {
             // Encoder limits: AC-3 tops out at 640k, Opus at 256k per channel, DTS 5.1 needs 768k or more.
             val kbps = when (s.audio) {
