@@ -185,6 +185,10 @@ class MainActivity : AppCompatActivity() {
     )
 
     private fun refresh() {
+        // The upmix tile's availability depends on the other choices, so settle it first.
+        val first = settings()
+        val src = info
+        upmix.enabled = first.audio == AudioFormat.AC3 && (src == null || selectedTracks(first, src).any { src.audio[it].channels == 2 })
         val s = settings()
         val encodeVideo = s.video != VideoFormat.COPY
         videoRate.enabled = encodeVideo
@@ -192,8 +196,6 @@ class MainActivity : AppCompatActivity() {
         fps.enabled = encodeVideo
         speed.enabled = encodeVideo
         val i = info
-        val stereoSelected = i == null || selectedTracks(s, i).any { i.audio[it].channels == 2 }
-        upmix.enabled = s.audio == AudioFormat.AC3 && stereoSelected
         val upmixAll = s.upmix && i != null && selectedTracks(s, i).all { i.audio[it].channels == 2 }
         channels.enabled = s.audio != AudioFormat.COPY && !upmixAll
         audioKbps.enabled = s.audio != AudioFormat.COPY && !s.audio.lossless
