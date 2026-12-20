@@ -89,6 +89,8 @@
                         android:text="Channels" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="18sp" />
                     <LinearLayout android:id="@+id/pills_channels" android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:layout_marginTop="10dp" android:orientation="horizontal" />
+                    <include layout="@layout/view_line" android:id="@+id/t_upmix" android:layout_width="match_parent"
+                        android:layout_height="wrap_content" android:layout_marginTop="6dp" />
                     <TextView android:id="@+id/estimate" android:layout_width="match_parent" android:layout_height="wrap_content"
                         android:layout_marginTop="14dp" android:textColor="?attr/colorOnSurfaceVariant" android:textSize="15sp" />
                 </com.sasank.videoconverter.GlassLinear>

@@ -32,7 +32,8 @@ data class Settings(
     val audioTrack: Int,      // -1 = all tracks
     val channels: Int,        // 0 = keep
     val audioKbps: Int,
-    val speed: Int = 0        // 0 fast (hardware decode), 1 fastest, 2 safe (software decode)
+    val speed: Int = 0,       // 0 fast (hardware decode), 1 fastest, 2 safe (software decode)
+    val upmix: Boolean = false // stereo tracks become 5.1 (Dolby Digital only)
 ) : Serializable
 
 /** Returns a message if these settings cannot produce a valid file, otherwise null. */
@@ -65,6 +66,12 @@ fun outputChannels(source: Int, wanted: Int, max: Int): Int {
     val target = minOf(if (wanted == 0) source else minOf(wanted, source), max)
     return when { target >= 8 -> 8; target >= 3 -> 6; target == 2 -> 2; else -> 1 }
 }
+
+/** Stereo to 5.1 upmix filter chain. The filter delays audio by 2048 samples, which is cancelled so sound stays in sync. */
+const val UPMIX_FILTER = "surround=chl_out=5.1(side),atrim=start_sample=2048,asetpts=PTS-2048/SR/TB,volume=1.15,aformat=channel_layouts=5.1(side)"
+
+/** True when this audio track is turned from stereo into 5.1 by the upmixer. */
+fun isUpmixed(s: Settings, info: MediaInfo, track: Int) = s.upmix && s.audio == AudioFormat.AC3 && info.audio[track].channels == 2
 
 fun layout(channels: Int, format: AudioFormat) = when (channels) {
     8 -> "7.1"
@@ -109,12 +116,13 @@ fun buildArgs(s: Settings, info: MediaInfo, input: String, output: String, hwDec
     tracks.forEachIndexed { i, src ->
         a += listOf("-c:a:$i", s.audio.encoder)
         if (s.audio == AudioFormat.COPY) return@forEachIndexed
-        val ch = outputChannels(info.audio[src].channels, s.channels, s.audio.maxChannels)
-        a += listOf("-filter:a:$i", "aformat=channel_layouts=${layout(ch, s.audio)}")
+        val up = isUpmixed(s, info, src)
+        val ch = if (up) 6 else outputChannels(info.audio[src].channels, s.channels, s.audio.maxChannels)
+        a += listOf("-filter:a:$i", if (up) UPMIX_FILTER else "aformat=channel_layouts=${layout(ch, s.audio)}")
         if (!s.audio.lossless) {
             // Encoder limits: AC-3 tops out at 640k, Opus at 256k per channel, DTS 5.1 needs 768k or more.
             val kbps = when (s.audio) {
-                AudioFormat.AC3 -> minOf(s.audioKbps, 640)
+                AudioFormat.AC3 -> minOf(if (up) maxOf(s.audioKbps, 384) else s.audioKbps, 640)
                 AudioFormat.OPUS -> minOf(s.audioKbps, 256 * ch)
                 AudioFormat.DTS -> maxOf(s.audioKbps, if (ch == 6) 768 else 384)
                 else -> s.audioKbps

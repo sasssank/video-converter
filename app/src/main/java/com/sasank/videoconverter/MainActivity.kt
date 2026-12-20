@@ -27,7 +27,10 @@ import java.io.File
 import kotlin.concurrent.thread
 
 /** A tappable field that opens a list of choices and shows the current one. */
-class Tile(private val card: View, private val title: String, private val onChange: () -> Unit) {
+class Tile(
+    private val card: View, private val title: String, private val onChange: () -> Unit,
+    private val whenDisabled: (() -> Unit)? = null
+) {
     private val value: TextView = card.findViewById(R.id.tile_value)
     private var list: List<String> = emptyList()
     private var shown: List<String> = emptyList()
@@ -39,7 +42,7 @@ class Tile(private val card: View, private val title: String, private val onChan
     init {
         card.findViewById<TextView>(R.id.tile_label).text = title
         card.setOnClickListener {
-            if (!enabled) return@setOnClickListener
+            if (!enabled) { whenDisabled?.invoke(); return@setOnClickListener }
             MaterialAlertDialogBuilder(card.context).setTitle(title)
                 .setSingleChoiceItems(list.toTypedArray(), index) { d, which ->
                     index = which; value.text = shown[which]; d.dismiss(); onChange()
@@ -103,6 +106,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var track: Tile
     private lateinit var audio: Tile
     private lateinit var audioKbps: Tile
+    private lateinit var upmix: Tile
 
     private val videoRates = listOf(0, 4000, 6000, 8000, 12000, 16000, 20000)
     private val heights = listOf(0, 2160, 1440, 1080, 720, 480)
@@ -125,6 +129,9 @@ class MainActivity : AppCompatActivity() {
         track = Tile(findViewById(R.id.t_track), "Tracks", { refresh() })
         audio = Tile(findViewById(R.id.t_format), "Format", { refresh() })
         audioKbps = Tile(findViewById(R.id.t_abitrate), "Bitrate", { refresh() })
+        upmix = Tile(findViewById(R.id.t_upmix), "Upmix", { refresh() }) {
+            Toast.makeText(this, "Choose DD (AC-3) as the audio format and a stereo track to use the upmixer", Toast.LENGTH_LONG).show()
+        }
 
         video.items(VideoFormat.values().map { it.label }, 1, listOf("Copy", "H.264 HW", "H.265 HW", "AV1"))
         videoRate.items(videoRates.map { if (it == 0) "Keep original" else "${it / 1000} Mbps" }, 4)
@@ -135,6 +142,7 @@ class MainActivity : AppCompatActivity() {
         track.items(listOf("All tracks"))
         audio.items(AudioFormat.values().map { it.label })
         audioKbps.items(audioRates.map { "$it kbps" }, 3)
+        upmix.items(listOf("Off", "Stereo to 5.1 (Dolby Digital)"), 0, listOf("Off", "Stereo → 5.1"))
 
         findViewById<View>(R.id.src_change).setOnClickListener { chooseVideos() }
         findViewById<View>(R.id.convert).setOnClickListener { startConversion() }
@@ -172,7 +180,8 @@ class MainActivity : AppCompatActivity() {
         track.index - 1,
         channelChoices[channels.index],
         audioRates[audioKbps.index],
-        speed.index
+        speed.index,
+        upmix.enabled && upmix.index == 1
     )
 
     private fun refresh() {
@@ -182,13 +191,18 @@ class MainActivity : AppCompatActivity() {
         height.enabled = encodeVideo
         fps.enabled = encodeVideo
         speed.enabled = encodeVideo
-        channels.enabled = s.audio != AudioFormat.COPY
-        audioKbps.enabled = s.audio != AudioFormat.COPY && !s.audio.lossless
         val i = info
+        val stereoSelected = i == null || selectedTracks(s, i).any { i.audio[it].channels == 2 }
+        upmix.enabled = s.audio == AudioFormat.AC3 && stereoSelected
+        val upmixAll = s.upmix && i != null && selectedTracks(s, i).all { i.audio[it].channels == 2 }
+        channels.enabled = s.audio != AudioFormat.COPY && !upmixAll
+        audioKbps.enabled = s.audio != AudioFormat.COPY && !s.audio.lossless
         val est = findViewById<TextView>(R.id.estimate)
         est.text = if (i == null) "" else validate(s, i)
             ?: estimateMb(s, i)?.let { "Estimated size: about %.0f MB".format(it) }
             ?: "Size estimate not available for copied or lossless streams"
+        if (s.upmix && i != null) est.text = est.text.toString() + (if (est.text.isEmpty()) "" else "\n") +
+            "Upmix: stereo becomes 5.1 Dolby Digital at 384 kbps or more"
         est.visibility = if (est.text.isEmpty()) View.GONE else View.VISIBLE
     }
 
