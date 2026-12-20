@@ -5,6 +5,8 @@ import org.json.JSONObject
 import java.io.File
 
 data class AudioTrack(val codec: String, val profile: String, val channels: Int, val language: String) {
+    fun isDtsHdMa() = codec == "dts" && profile.contains("MA")
+
     fun label(n: Int): String {
         val name = when {
             codec == "dts" && profile.isNotEmpty() -> profile

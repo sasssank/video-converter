@@ -197,14 +197,16 @@ class MainActivity : AppCompatActivity() {
         speed.enabled = encodeVideo
         val i = info
         val upmixAll = s.upmix && i != null && selectedTracks(s, i).all { i.audio[it].channels == 2 }
-        channels.enabled = s.audio != AudioFormat.COPY && !upmixAll
-        audioKbps.enabled = s.audio != AudioFormat.COPY && !s.audio.lossless
+        channels.enabled = !s.audio.copies && !upmixAll
+        audioKbps.enabled = !s.audio.copies && !s.audio.lossless
         val est = findViewById<TextView>(R.id.estimate)
         est.text = if (i == null) "" else validate(s, i)
             ?: estimateMb(s, i)?.let { "Estimated size: about %.0f MB".format(it) }
             ?: "Size estimate not available for copied or lossless streams"
         if (s.upmix && i != null) est.text = est.text.toString() + (if (est.text.isEmpty()) "" else "\n") +
             "Upmix: stereo becomes 5.1 Dolby Digital at 384 kbps or more"
+        if (i != null && s.audio.copies && s.container != Container.MKV && selectedTracks(s, i).any { i.audio[it].isDtsHdMa() })
+            est.text = est.text.toString() + (if (est.text.isEmpty()) "" else "\n") + "DTS-HD MA is best kept in MKV. Many players cannot read it in MP4 or M2TS."
         est.visibility = if (est.text.isEmpty()) View.GONE else View.VISIBLE
     }
 

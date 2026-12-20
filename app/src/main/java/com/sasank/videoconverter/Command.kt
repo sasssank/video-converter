@@ -17,10 +17,14 @@ enum class AudioFormat(val label: String, val encoder: String, val maxChannels: 
     AC3("DD (AC-3)", "ac3", 6),
     EAC3("DD+ (E-AC-3)", "eac3", 6),
     DTS("DTS (experimental)", "dca", 6),
+    DTSHD("DTS-HD MA (keep original)", "copy", 8, true),
     TRUEHD("TrueHD (experimental)", "truehd", 6, true),
-    FLAC("FLAC (lossless)", "flac", 8, true),
+    FLAC("FLAC (lossless, same quality as DTS-HD MA)", "flac", 8, true),
     OPUS("Opus", "libopus", 8)
 }
+
+/** Formats that pass the source audio through without re-encoding. */
+val AudioFormat.copies get() = encoder == "copy"
 
 data class Settings(
     val container: Container,
@@ -38,13 +42,15 @@ data class Settings(
 
 /** Returns a message if these settings cannot produce a valid file, otherwise null. */
 fun validate(s: Settings, info: MediaInfo): String? {
+    if (s.audio == AudioFormat.DTSHD && selectedTracks(s, info).any { !info.audio[it].isDtsHdMa() })
+        return "DTS-HD MA can only be kept from a DTS-HD MA track. It cannot be created. Choose Copy unchanged, FLAC or DTS."
     if (s.container != Container.M2TS) return null
     val v = when (s.video) { VideoFormat.COPY -> info.videoCodec; VideoFormat.AV1 -> "av1"; else -> "h264" }
     if (info.videoCodec.isNotEmpty() && v !in listOf("h264", "hevc", "mpeg2video", "vc1"))
         return "M2TS needs H.264 or H.265 video. Choose H.264, H.265 or MKV."
     val ok = listOf("ac3", "eac3", "dts", "truehd", "aac", "opus", "mp2", "mp3")
     val audioOk = when (s.audio) {
-        AudioFormat.COPY -> selectedTracks(s, info).all { info.audio[it].codec in ok }
+        AudioFormat.COPY, AudioFormat.DTSHD -> selectedTracks(s, info).all { info.audio[it].codec in ok }
         AudioFormat.FLAC -> false
         else -> true
     }
@@ -115,7 +121,7 @@ fun buildArgs(s: Settings, info: MediaInfo, input: String, output: String, hwDec
 
     tracks.forEachIndexed { i, src ->
         a += listOf("-c:a:$i", s.audio.encoder)
-        if (s.audio == AudioFormat.COPY) return@forEachIndexed
+        if (s.audio.copies) return@forEachIndexed
         val up = isUpmixed(s, info, src)
         val ch = if (up) 6 else outputChannels(info.audio[src].channels, s.channels, s.audio.maxChannels)
         a += listOf("-filter:a:$i", if (up) UPMIX_FILTER else "aformat=channel_layouts=${layout(ch, s.audio)}")
@@ -144,7 +150,7 @@ fun buildArgs(s: Settings, info: MediaInfo, input: String, output: String, hwDec
 fun estimateMb(s: Settings, info: MediaInfo): Double? {
     if (info.videoCodec.isNotEmpty() && s.video == VideoFormat.COPY) return null
     val tracks = selectedTracks(s, info)
-    if (tracks.isNotEmpty() && (s.audio == AudioFormat.COPY || s.audio.lossless)) return null
+    if (tracks.isNotEmpty() && (s.audio.copies || s.audio.lossless)) return null
     val kbps = (if (info.videoCodec.isNotEmpty()) effectiveKbps(s, info) else 0) + s.audioKbps * tracks.size
     return kbps * info.duration / 8 / 1024
 }
