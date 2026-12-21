@@ -31,8 +31,15 @@ cmake -S svtav1 -B svtav1/out "${CMAKE_ARGS[@]}" -DBUILD_APPS=OFF -DBUILD_TESTIN
 cmake --build svtav1/out -j"$(nproc)" --target install
 
 # x265 is built for 10-bit only: 8-bit H.265 uses the phone's hardware encoder.
-cmake -S x265/source -B x265/out "${CMAKE_ARGS[@]}" -DENABLE_SHARED=OFF -DENABLE_CLI=OFF -DHIGH_BIT_DEPTH=ON -DENABLE_TESTS=OFF
-cmake --build x265/out -j"$(nproc)" --target install
+X265_ARGS=("${CMAKE_ARGS[@]}" -DENABLE_SHARED=OFF -DENABLE_CLI=OFF -DHIGH_BIT_DEPTH=ON -DENABLE_TESTS=OFF
+  -DCMAKE_SYSTEM_PROCESSOR=aarch64 -DCROSS_COMPILE_ARM64=ON -DCMAKE_ASM_COMPILER="$CC")
+# NEON assembly makes x265 much faster; if it will not assemble, fall back to the C code.
+if ! { cmake -S x265/source -B x265/out "${X265_ARGS[@]}" && cmake --build x265/out -j"$(nproc)" --target install; }; then
+  echo "x265 NEON build failed, building without assembly"
+  rm -rf x265/out
+  cmake -S x265/source -B x265/out "${X265_ARGS[@]}" -DENABLE_ASSEMBLY=OFF
+  cmake --build x265/out -j"$(nproc)" --target install
+fi
 
 # x264 with both 8-bit and 10-bit support in one library.
 ( cd x264 && ./configure --prefix="$PREFIX" --host=aarch64-linux-android --enable-static --enable-pic --disable-cli \
