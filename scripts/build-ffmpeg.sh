@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Cross-compiles ffmpeg and ffprobe for arm64 Android, with libopus, dav1d and SVT-AV1.
+# Cross-compiles ffmpeg and ffprobe for arm64 Android, with libopus, dav1d, SVT-AV1, x264, x265 (10-bit) and zimg (HDR tone mapping).
 set -euo pipefail
 NDK="${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_HOME:?NDK not found}}"
 API=29
@@ -16,6 +16,9 @@ clone https://github.com/xiph/opus.git v1.5.2 opus
 clone https://github.com/videolan/dav1d.git 1.5.1 dav1d
 clone https://gitlab.com/AOMediaCodec/SVT-AV1.git v2.3.0 svtav1
 clone https://github.com/FFmpeg/FFmpeg.git n7.1.1 ffmpeg
+clone https://code.videolan.org/videolan/x264.git stable x264
+clone https://bitbucket.org/multicoreware/x265_git.git 4.1 x265
+[ -d zimg ] || git clone --depth 1 --branch release-3.0.5 --recurse-submodules --shallow-submodules https://github.com/sekrit-twc/zimg.git zimg
 
 CMAKE_ARGS=(-DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake"
   -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-$API -DCMAKE_BUILD_TYPE=Release
@@ -26,6 +29,22 @@ cmake --build opus/out -j"$(nproc)" --target install
 
 cmake -S svtav1 -B svtav1/out "${CMAKE_ARGS[@]}" -DBUILD_APPS=OFF -DBUILD_TESTING=OFF
 cmake --build svtav1/out -j"$(nproc)" --target install
+
+# x265 is built for 10-bit only: 8-bit H.265 uses the phone's hardware encoder.
+cmake -S x265/source -B x265/out "${CMAKE_ARGS[@]}" -DENABLE_SHARED=OFF -DENABLE_CLI=OFF -DHIGH_BIT_DEPTH=ON -DENABLE_TESTS=OFF
+cmake --build x265/out -j"$(nproc)" --target install
+
+# x264 with both 8-bit and 10-bit support in one library.
+( cd x264 && ./configure --prefix="$PREFIX" --host=aarch64-linux-android --enable-static --enable-pic --disable-cli \
+    --disable-opencl --bit-depth=all --chroma-format=420 --extra-cflags="-O2" CC="$CC" AR="$TC/llvm-ar" RANLIB="$TC/llvm-ranlib" STRIP="$TC/llvm-strip" \
+  && make -j"$(nproc)" && make install )
+
+# zimg provides the zscale filter used for HDR to SDR tone mapping.
+( cd zimg && ./autogen.sh && ./configure --prefix="$PREFIX" --host=aarch64-linux-android --enable-static --disable-shared \
+    CC="$CC" CXX="$CC++" AR="$TC/llvm-ar" RANLIB="$TC/llvm-ranlib" && make -j"$(nproc)" && make install )
+
+# Android has no libstdc++; the C++ libraries are linked statically below instead.
+sed -i 's/-lstdc++//g; s/-lc++//g' "$PREFIX"/lib/pkgconfig/*.pc
 
 cat > android-arm64.txt <<CROSS
 [binaries]
@@ -51,9 +70,10 @@ export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"
   --cc="$CC" --ar="$TC/llvm-ar" --nm="$TC/llvm-nm" --ranlib="$TC/llvm-ranlib" --strip="$TC/llvm-strip" \
   --pkg-config=pkg-config --pkg-config-flags=--static \
   --extra-cflags="-I$PREFIX/include" \
-  --extra-ldflags="-L$PREFIX/lib -Wl,-z,max-page-size=16384" --extra-libs="-lm" \
+  --extra-ldflags="-L$PREFIX/lib -Wl,-z,max-page-size=16384" --extra-libs="-lm -lc++_static -lc++abi" \
   --enable-pic --disable-doc --disable-ffplay --disable-debug --disable-network \
-  --enable-jni --enable-mediacodec --enable-libopus --enable-libdav1d --enable-libsvtav1
+  --enable-gpl --enable-jni --enable-mediacodec --enable-libopus --enable-libdav1d --enable-libsvtav1 \
+  --enable-libx264 --enable-libx265 --enable-libzimg
 make -j"$(nproc)"
 
 OUT="$ROOT/app/src/main/jniLibs/arm64-v8a"

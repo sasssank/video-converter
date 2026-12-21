@@ -43,11 +43,44 @@ data class Settings(
     val compress: Boolean = false, // lower the video and audio bitrates by a percentage; channel layout is never changed
     val hq: Boolean = false,       // high quality: software decoding, bicubic resize, slower AV1 preset
     val vPct: Int = 100,
-    val aPct: Int = 100
+    val aPct: Int = 100,
+    val colour: Int = 0         // index into COLOURS
 ) : Serializable
+
+/** Colour / dynamic range choices. Every one works with any video format; hardware encoders are 8-bit only, so 10-bit uses software encoders. */
+val COLOUR_LABELS = listOf(
+    "Same as source (H.264 stays 8-bit)", "8-bit SDR", "10-bit SDR", "10-bit HDR (HDR10 or HLG, from an HDR source)", "Dolby Vision (keep from source, no re-encode)")
+val COLOUR_SHORT = listOf("Same as source", "8-bit SDR", "10-bit SDR", "10-bit HDR", "Dolby Vision")
+const val C_SOURCE = 0; const val C_SDR8 = 1; const val C_SDR10 = 2; const val C_HDR = 3; const val C_DV = 4
+
+/** Output bit depth for re-encoded video. */
+fun targetDepth(s: Settings, info: MediaInfo): Int = when (s.colour) {
+    C_SDR8 -> 8
+    C_SDR10, C_HDR -> 10
+    else -> if (info.bitDepth >= 10 && s.video != VideoFormat.H264) 10 else 8
+}
+
+/** True when the re-encoded video keeps HDR. */
+fun targetHdr(s: Settings, info: MediaInfo) = info.hdr && (s.colour == C_HDR || (s.colour == C_SOURCE && targetDepth(s, info) == 10))
+
+/** Encoder to use: hardware for 8-bit H.264/H.265, software for 10-bit and AV1. */
+fun videoEncoder(s: Settings, info: MediaInfo) = when {
+    s.video == VideoFormat.H264 && targetDepth(s, info) == 10 -> "libx264"
+    s.video == VideoFormat.H265 && targetDepth(s, info) == 10 -> "libx265"
+    else -> s.video.encoder
+}
+
+/** Hardware decoders hand back 8-bit frames, so 10-bit work and tone mapping need software decoding. */
+fun needsSoftwareDecode(s: Settings, info: MediaInfo) =
+    info.bitDepth > 8 || targetDepth(s, info) == 10 || (info.hdr && !targetHdr(s, info))
 
 /** Returns a message if these settings cannot produce a valid file, otherwise null. */
 fun validate(s: Settings, info: MediaInfo): String? {
+    if (s.colour == C_HDR && !info.hdr) return "This video is not HDR. HDR output needs an HDR source (SDR cannot be turned into real HDR)."
+    if (s.colour == C_DV) {
+        if (info.dvProfile == 0) return "This video has no Dolby Vision. Dolby Vision can only be kept from a Dolby Vision source."
+        if (s.container == Container.M2TS) return "Dolby Vision needs MKV or MP4."
+    }
     if (s.audio == AudioFormat.DTSHD && selectedTracks(s, info).any { !info.audio[it].isDtsHdMa() })
         return "DTS-HD MA can only be kept from a DTS-HD MA track. It cannot be created. Choose Copy unchanged, FLAC or DTS."
     if (s.container != Container.M2TS) return null
@@ -125,18 +158,42 @@ fun buildArgs(s: Settings, info: MediaInfo, input: String, output: String, hwDec
     }
 
     if (info.videoCodec.isNotEmpty()) {
-        a += listOf("-c:v", s.video.encoder)
+        val enc = if (s.video == VideoFormat.COPY) "copy" else videoEncoder(s, info)
+        a += listOf("-c:v", enc)
         if (s.video != VideoFormat.COPY) {
+            val depth = targetDepth(s, info)
+            val hdrOut = targetHdr(s, info)
+            val toneMap = info.hdr && !hdrOut
             a += listOf("-b:v", "${effectiveKbps(s, info)}k")
             val filters = mutableListOf<String>()
             if (s.height in 1 until info.height) filters += "scale=-2:${s.height}:flags=" + when (s.speed) { 1 -> "fast_bilinear"; 2 -> "bicubic"; else -> "bilinear" }
             if (s.fps > 0) filters += "fps=${s.fps}"
-            filters += if (s.video == VideoFormat.AV1) "format=yuv420p" else "format=nv12"
+            if (toneMap) {
+                val tin = if (info.transfer == "arib-std-b67") "arib-std-b67" else "smpte2084"
+                filters += listOf("zscale=tin=$tin:min=bt2020nc:pin=bt2020:rin=tv:t=linear:npl=100", "format=gbrpf32le",
+                    "zscale=p=bt709", "tonemap=tonemap=hable:desat=0", "zscale=t=bt709:m=bt709:r=tv")
+            }
+            filters += when {
+                depth == 10 -> "format=yuv420p10le"
+                s.video == VideoFormat.AV1 -> "format=yuv420p"
+                else -> "format=nv12"
+            }
             a += listOf("-vf", filters.joinToString(","))
-            if (s.video == VideoFormat.AV1) a += listOf("-preset", if (s.hq) "6" else "10")
+            if (hdrOut) {
+                val trc = if (info.transfer == "arib-std-b67") "arib-std-b67" else "smpte2084"
+                a += listOf("-color_primaries", "bt2020", "-color_trc", trc, "-colorspace", "bt2020nc", "-color_range", "tv")
+            } else if (toneMap) {
+                a += listOf("-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709", "-color_range", "tv")
+            }
+            when (enc) {
+                "libsvtav1" -> a += listOf("-preset", if (s.hq) "6" else "10")
+                "libx264" -> a += listOf("-preset", if (s.hq) "medium" else "veryfast", "-profile:v", "high10")
+                "libx265" -> a += listOf("-preset", if (s.hq) "medium" else "veryfast", "-x265-params",
+                    "log-level=error:repeat-headers=1" + if (hdrOut && info.transfer != "arib-std-b67") ":hdr10=1" else "")
+            }
         }
         val hevc = s.video == VideoFormat.H265 || (s.video == VideoFormat.COPY && info.videoCodec == "hevc")
-        if (hevc && s.container == Container.MP4) a += listOf("-tag:v", "hvc1")
+        if (hevc && s.container == Container.MP4) a += listOf("-tag:v", if (s.colour == C_DV && info.dvProfile > 0) "dvh1" else "hvc1")
     }
 
     tracks.forEachIndexed { i, src ->

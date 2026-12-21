@@ -53,6 +53,8 @@ class Tile(
 
     fun show(text: String) { value.text = text }
 
+    fun select(i: Int) { index = i; value.text = shown[i] }
+
     fun items(l: List<String>, selected: Int = 0, short: List<String> = l) {
         list = l; shown = short; index = selected; value.text = short[selected]
     }
@@ -114,6 +116,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var upmix: Tile
     private lateinit var bass: Tile
     private lateinit var vPct: Tile
+    private lateinit var colour: Tile
     private lateinit var aPct: Tile
     private lateinit var compressSwitch: android.widget.CompoundButton
     private lateinit var hqBox: android.widget.CompoundButton
@@ -132,7 +135,15 @@ class MainActivity : AppCompatActivity() {
 
         container = Pills(findViewById(R.id.pills_container), Container.values().map { it.label }, 0, true) { refresh() }
         channels = Pills(findViewById(R.id.pills_channels), listOf("Original", "7.1", "5.1", "Stereo"), 0, false) { refresh() }
-        video = Tile(findViewById(R.id.t_video), "Codec", { refresh() })
+        colour = Tile(findViewById(R.id.t_colour), "Colour", {
+            if (colour.index == C_DV) video.select(0)
+            refresh()
+        })
+        colour.items(COLOUR_LABELS, 0, COLOUR_SHORT)
+        video = Tile(findViewById(R.id.t_video), "Codec", {
+            if (video.index != 0 && colour.index == C_DV) colour.select(0)
+            refresh()
+        })
         videoRate = Tile(findViewById(R.id.t_bitrate), "Bitrate", { refresh() })
         height = Tile(findViewById(R.id.t_res), "Resolution", { refresh() })
         fps = Tile(findViewById(R.id.t_fps), "FPS", { refresh() })
@@ -214,7 +225,8 @@ class MainActivity : AppCompatActivity() {
         compressSwitch.isChecked,
         hqBox.isChecked,
         pcts[vPct.index],
-        pcts[aPct.index]
+        pcts[aPct.index],
+        colour.index
     )
 
     private fun refresh() {
@@ -249,6 +261,18 @@ class MainActivity : AppCompatActivity() {
             "Upmix: stereo becomes 5.1 Dolby Digital at 384 kbps or more"
         if (i != null && s.audio.copies && s.container != Container.MKV && selectedTracks(s, i).any { i.audio[it].isDtsHdMa() })
             est.text = est.text.toString() + (if (est.text.isEmpty()) "" else "\n") + "DTS-HD MA is best kept in MKV. Many players cannot read it in MP4 or M2TS."
+        if (i != null && s.video != VideoFormat.COPY) {
+            val extra = mutableListOf<String>()
+            val depth = targetDepth(s, i)
+            if (depth == 10 && s.video != VideoFormat.AV1) extra += "10-bit uses software encoding, which is much slower than hardware"
+            if (i.hdr && !targetHdr(s, i)) extra += "HDR is tone-mapped to SDR"
+            if (targetHdr(s, i)) extra += "HDR is kept (10-bit)"
+            if (s.video == VideoFormat.H264 && depth == 10) extra += "10-bit H.264 will not play on many TVs and phones"
+            if (i.dvProfile == 5 && s.colour != C_DV) extra += "Dolby Vision profile 5 has no HDR10 base layer, colours may look wrong"
+            if (extra.isNotEmpty()) est.text = est.text.toString() + (if (est.text.isEmpty()) "" else "\n") + extra.joinToString(". ") + "."
+        }
+        if (i != null && s.colour == C_DV && validate(s, i) == null)
+            est.text = est.text.toString() + (if (est.text.isEmpty()) "" else "\n") + "Dolby Vision is kept by copying the video unchanged. Compress and resize do not apply."
         est.visibility = if (est.text.isEmpty()) View.GONE else View.VISIBLE
     }
 
@@ -286,7 +310,7 @@ class MainActivity : AppCompatActivity() {
                 bmp?.let { thumb.setImageBitmap(it) }
                 result.onSuccess { i ->
                     info = i
-                    sub.text = "${i.height}p • ${i.videoCodec.uppercase()}" + (if (i.hdr) " • HDR" else "") + " • ${i.audio.size} audio" +
+                    sub.text = "${i.height}p • ${i.videoCodec.uppercase()}" + (if (i.dvProfile > 0) " • Dolby Vision" else if (i.hdr) " • HDR" else "") + (if (i.bitDepth >= 10) " • ${i.bitDepth}-bit" else "") + " • ${i.audio.size} audio" +
                         if (paths.size > 1) "\nSettings read from the first file" else ""
                     track.items(listOf("All tracks") + i.audio.mapIndexed { n, t -> t.label(n + 1) })
                 }.onFailure { sub.text = it.message }

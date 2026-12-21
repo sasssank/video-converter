@@ -76,7 +76,7 @@ class ConvertService : Service() {
             lastOutput = null
 
             val log = File(cacheDir, "ffmpeg.log")
-            val canHw = s.speed != 2 && s.video != VideoFormat.COPY && hwDecoder(info.videoCodec) != null
+            val canHw = s.speed != 2 && s.video != VideoFormat.COPY && hwDecoder(info.videoCodec) != null && !needsSoftwareDecode(s, info)
             var code = -1
             for (attempt in 0..(if (canHw) 1 else 0)) {
                 val hw = canHw && attempt == 0
