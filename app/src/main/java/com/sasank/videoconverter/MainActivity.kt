@@ -329,16 +329,13 @@ class MainActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("app", MODE_PRIVATE)
         val power = getSystemService(PowerManager::class.java)
         if (!power.isIgnoringBatteryOptimizations(packageName) && !prefs.getBoolean("asked_battery", false)) {
+            // Ask once, with the system's own prompt, and start converting straight away.
             prefs.edit().putBoolean("asked_battery", true).apply()
-            MaterialAlertDialogBuilder(this).setTitle("Keep full speed")
-                .setMessage("Phones slow down apps that run in the background. Allow Video Converter to run without battery limits so long conversions keep their speed.")
-                .setPositiveButton("Allow") { _, _ ->
-                    startActivity(Intent(SystemSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
-                    begin()
-                }
-                .setNegativeButton("Not now") { _, _ -> begin() }
-                .show()
-        } else begin()
+            try {
+                startActivity(Intent(SystemSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+            } catch (_: Exception) { }
+        }
+        begin()
     }
 
     private fun showMonitor(path: String) {

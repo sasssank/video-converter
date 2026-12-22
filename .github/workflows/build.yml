@@ -21,12 +21,19 @@ jobs:
         with:
           path: app/src/main/jniLibs
           key: ffmpeg-${{ hashFiles('scripts/build-ffmpeg.sh') }}
-      # A stable signing key lets a newer APK install over the older one.
+      # A stable signing key lets a newer APK install over the older one and keep its settings.
       - name: Cache signing key
+        id: key
         uses: actions/cache@v4
         with:
-          path: ~/.android/debug.keystore
-          key: debug-keystore-v1
+          path: signing/debug.keystore
+          key: signing-keystore-v2
+      - name: Create signing key
+        if: steps.key.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p signing
+          keytool -genkeypair -keystore signing/debug.keystore -storepass android -keypass android \
+            -alias androiddebugkey -keyalg RSA -keysize 2048 -validity 36500 -dname "CN=Android Debug,O=Android,C=US"
       - name: Build FFmpeg
         if: steps.ffmpeg.outputs.cache-hit != 'true'
         run: |
