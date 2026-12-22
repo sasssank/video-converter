@@ -42,13 +42,13 @@ if ! { cmake -S x265/source -B x265/out "${X265_ARGS[@]}" && cmake --build x265/
 fi
 
 # x264 with both 8-bit and 10-bit support in one library.
-( cd x264 && ./configure --prefix="$PREFIX" --host=aarch64-linux-android --enable-static --enable-pic --disable-cli \
-    --disable-opencl --bit-depth=all --chroma-format=420 --extra-cflags="-O2" CC="$CC" AR="$TC/llvm-ar" RANLIB="$TC/llvm-ranlib" STRIP="$TC/llvm-strip" \
+( cd x264 && CC="$CC" AR="$TC/llvm-ar" RANLIB="$TC/llvm-ranlib" STRIP="$TC/llvm-strip" ./configure --prefix="$PREFIX" --host=aarch64-linux-android --enable-static --enable-pic --disable-cli \
+    --disable-opencl --bit-depth=all --chroma-format=420 --extra-cflags="-O2" \
   && make -j"$(nproc)" && make install )
 
 # zimg provides the zscale filter used for HDR to SDR tone mapping.
-( cd zimg && ./autogen.sh && ./configure --prefix="$PREFIX" --host=aarch64-linux-android --enable-static --disable-shared \
-    CC="$CC" CXX="$CC++" AR="$TC/llvm-ar" RANLIB="$TC/llvm-ranlib" && make -j"$(nproc)" && make install )
+( cd zimg && ./autogen.sh && CC="$CC" CXX="$CC++" AR="$TC/llvm-ar" RANLIB="$TC/llvm-ranlib" ./configure --prefix="$PREFIX" --host=aarch64-linux-android --enable-static --disable-shared \
+    && make -j"$(nproc)" && make install )
 
 # Android has no libstdc++; the C++ libraries are linked statically below instead.
 sed -i 's/-lstdc++//g; s/-lc++//g' "$PREFIX"/lib/pkgconfig/*.pc
