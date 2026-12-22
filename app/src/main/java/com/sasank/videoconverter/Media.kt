@@ -37,7 +37,7 @@ fun probe(ctx: Context, path: String): MediaInfo {
     val root = JSONObject(text)
     val streams = root.getJSONArray("streams")
     var vc = ""; var w = 0; var h = 0; var vbr = 0; var hdr = false
-    var depth = 8; var trc = ""; var dv = 0
+    var depth = 8; var trc = ""; var dv = 0; var rot = 0
     val audio = mutableListOf<AudioTrack>()
     val subs = mutableListOf<String>()
     for (i in 0 until streams.length()) {
@@ -48,12 +48,14 @@ fun probe(ctx: Context, path: String): MediaInfo {
                 vc = codec; w = s.optInt("width"); h = s.optInt("height")
                 hdr = s.optString("color_transfer") in listOf("smpte2084", "arib-std-b67")
                 trc = s.optString("color_transfer")
+                s.optJSONObject("tags")?.optString("rotate")?.toIntOrNull()?.let { rot = it }
                 val pf = s.optString("pix_fmt")
                 depth = s.optString("bits_per_raw_sample").toIntOrNull() ?: if ("12" in pf) 12 else if ("10" in pf) 10 else 8
                 val sd = s.optJSONArray("side_data_list")
                 if (sd != null) for (k in 0 until sd.length()) {
                     val o = sd.getJSONObject(k)
                     if (o.optString("side_data_type").contains("DOVI")) dv = o.optInt("dv_profile", 8)
+                    if (o.has("rotation")) rot = o.optInt("rotation")
                 }
                 vbr = ((s.optString("bit_rate").toLongOrNull() ?: 0L) / 1000).toInt()
             }
@@ -64,5 +66,7 @@ fun probe(ctx: Context, path: String): MediaInfo {
     }
     val duration = root.optJSONObject("format")?.optString("duration")?.toDoubleOrNull() ?: 0.0
     if (vbr == 0) vbr = ((root.optJSONObject("format")?.optString("bit_rate")?.toLongOrNull() ?: 0L) / 1000).toInt()
+    // Phones often store portrait video sideways with a rotation flag; FFmpeg rotates it, so use the displayed size.
+    if (Math.abs(rot) % 180 == 90) { val x = w; w = h; h = x }
     return MediaInfo(vc, w, h, duration, audio, subs, vbr, hdr, depth, trc, dv)
 }

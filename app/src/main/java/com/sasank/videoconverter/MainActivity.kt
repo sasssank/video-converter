@@ -310,7 +310,7 @@ class MainActivity : AppCompatActivity() {
                 bmp?.let { thumb.setImageBitmap(it) }
                 result.onSuccess { i ->
                     info = i
-                    sub.text = "${i.height}p • ${i.videoCodec.uppercase()}" + (if (i.dvProfile > 0) " • Dolby Vision" else if (i.hdr) " • HDR" else "") + (if (i.bitDepth >= 10) " • ${i.bitDepth}-bit" else "") + " • ${i.audio.size} audio" +
+                    sub.text = "${shortSide(i)}p • ${i.videoCodec.uppercase()}" + (if (i.dvProfile > 0) " • Dolby Vision" else if (i.hdr) " • HDR" else "") + (if (i.bitDepth >= 10) " • ${i.bitDepth}-bit" else "") + " • ${i.audio.size} audio" +
                         if (paths.size > 1) "\nSettings read from the first file" else ""
                     track.items(listOf("All tracks") + i.audio.mapIndexed { n, t -> t.label(n + 1) })
                 }.onFailure { sub.text = it.message }

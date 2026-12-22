@@ -100,9 +100,19 @@ fun validate(s: Settings, info: MediaInfo): String? {
 /** Video bitrate to use: the chosen one, or the source's own when set to "keep original" (0). */
 fun sourceKbps(info: MediaInfo) = if (info.videoKbps > 0) info.videoKbps else 12000
 
+/** The resolution setting limits the shorter side, so portrait video is not squeezed. 1080p means 1080 on the short side. */
+fun shortSide(info: MediaInfo) = minOf(info.width, info.height)
+fun resizes(s: Settings, info: MediaInfo) = s.height in 1 until shortSide(info)
+
+/** "Keep original" bitrate shrinks with the picture size, so 4K to 1080p does not keep a 4K bitrate. */
+fun scaledSourceKbps(s: Settings, info: MediaInfo): Int {
+    val f = if (resizes(s, info)) (s.height.toDouble() / shortSide(info)).let { it * it } else 1.0
+    return maxOf((sourceKbps(info) * f).toInt(), 300)
+}
+
 fun effectiveKbps(s: Settings, info: MediaInfo) =
-    if (s.compress) maxOf(sourceKbps(info) * s.vPct / 100, 300)
-    else if (s.videoKbps > 0) s.videoKbps else sourceKbps(info)
+    if (s.compress) maxOf(scaledSourceKbps(s, info) * s.vPct / 100, 300)
+    else if (s.videoKbps > 0) s.videoKbps else scaledSourceKbps(s, info)
 
 val AUDIO_RATES = listOf(128, 192, 256, 384, 448, 640, 768, 1024, 1509)
 
@@ -166,7 +176,7 @@ fun buildArgs(s: Settings, info: MediaInfo, input: String, output: String, hwDec
             val toneMap = info.hdr && !hdrOut
             a += listOf("-b:v", "${effectiveKbps(s, info)}k")
             val filters = mutableListOf<String>()
-            if (s.height in 1 until info.height) filters += "scale=-2:${s.height}:flags=" + when (s.speed) { 1 -> "fast_bilinear"; 2 -> "bicubic"; else -> "bilinear" }
+            if (resizes(s, info)) filters += (if (info.width >= info.height) "scale=-2:${s.height}" else "scale=${s.height}:-2") + ":flags=" + when (s.speed) { 1 -> "fast_bilinear"; 2 -> "bicubic"; else -> "bilinear" }
             if (s.fps > 0) filters += "fps=${s.fps}"
             if (toneMap) {
                 val tin = if (info.transfer == "arib-std-b67") "arib-std-b67" else "smpte2084"
