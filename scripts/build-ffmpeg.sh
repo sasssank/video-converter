@@ -51,7 +51,7 @@ fi
     && make -j"$(nproc)" && make install )
 
 # Android has no libstdc++; the C++ libraries are linked statically below instead.
-sed -i 's/-lstdc++//g; s/-lc++//g' "$PREFIX"/lib/pkgconfig/*.pc
+sed -i 's/-l-l:libunwind.a//g; s/-l:libunwind.a//g; s/-lstdc++//g; s/-lc++//g' "$PREFIX"/lib/pkgconfig/*.pc
 
 cat > android-arm64.txt <<CROSS
 [binaries]
