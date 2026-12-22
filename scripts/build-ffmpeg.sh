@@ -70,6 +70,7 @@ CROSS
   -Denable_tools=false -Denable_tests=false
 ninja -C dav1d/out install
 
+cat "$PREFIX"/lib/pkgconfig/x265.pc || true
 cd ffmpeg
 export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"
 ./configure \
@@ -80,7 +81,7 @@ export PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig"
   --extra-ldflags="-L$PREFIX/lib -Wl,-z,max-page-size=16384" --extra-libs="-lm -lc++_static -lc++abi" \
   --enable-pic --disable-doc --disable-ffplay --disable-debug --disable-network \
   --enable-gpl --enable-jni --enable-mediacodec --enable-libopus --enable-libdav1d --enable-libsvtav1 \
-  --enable-libx264 --enable-libx265 --enable-libzimg
+  --enable-libx264 --enable-libx265 --enable-libzimg || { grep -B3 -A12 -i 'x265' ffbuild/config.log | tail -60; exit 1; }
 make -j"$(nproc)"
 
 OUT="$ROOT/app/src/main/jniLibs/arm64-v8a"
