@@ -124,8 +124,11 @@ class PickerActivity : AppCompatActivity() {
         thread {
             val items = (d.listFiles() ?: emptyArray()).filter { !it.name.startsWith(".") }.map { f ->
                 if (f.isDirectory) {
-                    val n = f.listFiles()?.count { !it.name.startsWith(".") } ?: 0
-                    Entry(f, true, 0, f.lastModified(), if (n == 1) "1 item" else "$n items")
+                    val kids = f.listFiles()?.filter { !it.name.startsWith(".") } ?: emptyList()
+                    val n = kids.size
+                    // A folder counts as changed when it, or anything directly inside it, changed.
+                    val changed = maxOf(f.lastModified(), kids.maxOfOrNull { it.lastModified() } ?: 0L)
+                    Entry(f, true, 0, changed, (if (n == 1) "1 item" else "$n items") + " · " + date.format(Date(changed)))
                 } else {
                     Entry(f, false, f.length(), f.lastModified(),
                         Formatter.formatShortFileSize(this, f.length()) + " · " + date.format(Date(f.lastModified())))
@@ -135,11 +138,17 @@ class PickerActivity : AppCompatActivity() {
         }
     }
 
-    /** Folders first (A to Z), then files in the chosen order. */
+    /** Folders first, then files, both in the chosen order (newest first by default). */
     private fun show() {
         val q = query.trim()
         val items = all.filter { q.isEmpty() || it.file.name.contains(q, true) }
-        val folders = items.filter { it.isDir }.sortedBy { it.file.name.lowercase() }
+        val folders = items.filter { it.isDir }.let { l ->
+            when (sort) {
+                0 -> l.sortedByDescending { it.modified }
+                1 -> l.sortedBy { it.modified }
+                else -> l.sortedBy { it.file.name.lowercase() }
+            }
+        }
         val files = items.filter { !it.isDir && (showAll || it.file.extension.lowercase() in videoTypes) }.let { l ->
             when (sort) {
                 0 -> l.sortedByDescending { it.modified }
