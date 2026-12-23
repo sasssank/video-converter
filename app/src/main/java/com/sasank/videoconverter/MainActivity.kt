@@ -116,6 +116,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var upmix: Tile
     private lateinit var bass: Tile
     private lateinit var vPct: Tile
+    private lateinit var updater: Updater
     private lateinit var colour: Tile
     private lateinit var aPct: Tile
     private lateinit var compressSwitch: android.widget.CompoundButton
@@ -132,6 +133,13 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(state)
         setContentView(R.layout.activity_main)
         edgeToEdge()
+
+        updater = Updater(this)
+        findViewById<TextView>(R.id.version).apply {
+            text = "Build ${updater.current}  ·  Check for updates"
+            setOnClickListener { updater.check(true) }
+        }
+        if (state == null) updater.check(false)
 
         container = Pills(findViewById(R.id.pills_container), Container.values().map { it.label }, 0, true) { refresh() }
         channels = Pills(findViewById(R.id.pills_channels), listOf("Original", "7.1", "5.1", "Stereo"), 0, false) { refresh() }
@@ -317,6 +325,11 @@ class MainActivity : AppCompatActivity() {
                 refresh()
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updater.resume()
     }
 
     private fun startConversion() {
