@@ -327,11 +327,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    override fun onResume() {
-        super.onResume()
-        updater.resume()
-    }
-
     private fun startConversion() {
         if (files.isEmpty()) { Toast.makeText(this, "Choose a video first", Toast.LENGTH_SHORT).show(); return }
         val begin = {
@@ -382,6 +377,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    override fun onResume() { super.onResume(); handler.post(tick) }
+    override fun onResume() { super.onResume(); handler.post(tick); updater.resume() }
     override fun onPause() { super.onPause(); handler.removeCallbacks(tick) }
 }
